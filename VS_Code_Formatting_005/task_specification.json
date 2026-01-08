@@ -1,0 +1,86 @@
+{
+  "snapshot": "vs_code",
+  "instruction": "I'm starting to learn Python and need to set up VS Code.\n\nConfigure Visual Studio Code so that the following extensions and workspace settings are correctly applied.\n\n1) The \u201cPython\u201d extension by Microsoft should be installed and enabled.\n\n   - When viewed in the Extensions panel, it should appear as installed and enabled.\n\n2) The \u201cFlake8\u201d extension by Microsoft should be installed and enabled.\n\n   - When viewed in the Extensions panel, it should appear as installed and enabled.\n\n3) These configuration changes must apply to the workspace folder:\n\n   /home/user/python_learning\n\n   (They should be saved as workspace-level settings for this folder, not as global user-wide settings.)\n\n   When viewing the workspace settings for this folder in VS Code, the following options should be set accordingly:\n\n   - **Format On Save**: ON\n   - **Flake8: Import Strategy**: From Environment\n   - **Python > Analysis: Type Checking Mode**: Strict\n   - **Python > Analysis: Auto Import Completions**: ON\n\nFinal requirement:\n\nAll listed conditions must be satisfied and reflected in Visual Studio Code's interface.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "set -euo pipefail; rm -rf '/home/user/python_learning'; mkdir -p '/home/user/python_learning'"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "code",
+          "/home/user/python_learning"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 5
+      }
+    },
+    {
+      "type": "activate_window",
+      "parameters": {
+        "window_name": "Visual Studio Code"
+      }
+    }
+  ],
+  "related_apps": [
+    "vscode"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-lc",
+        "set -euo pipefail\nmkdir -p '/home/user/python_learning'\n\npython3 - <<'PY'\nimport json\nimport subprocess\nimport sqlite3\nimport shutil\nfrom pathlib import Path\n\nREQ_EXTS = ['ms-python.python', 'ms-python.flake8']\n\nREQ_WORKSPACE_SETTINGS = {\n    'editor.formatOnSave': True,\n    'flake8.importStrategy': 'fromEnvironment',\n    'python.analysis.typeCheckingMode': 'strict',\n    'python.analysis.autoImportCompletions': True,\n}\n\nWORKSPACE_DIR = Path('/home/user/python_learning')\nWORKSPACE_SETTINGS = WORKSPACE_DIR / '.vscode' / 'settings.json'\n\n# Strictly target Visual Studio Code (the instance launched via `code`).\nSTATE_DB = Path('~/.config/Code/User/globalStorage/state.vscdb').expanduser()\n\n\ndef fail(tok: str):\n    print(tok)\n    raise SystemExit(0)\n\n\ndef _pick_code_bin() -> str:\n    candidates = [\n        '/usr/bin/code',\n        '/snap/bin/code',\n        '/usr/share/code/bin/code',\n    ]\n    for c in candidates:\n        p = Path(c)\n        if p.exists() and p.is_file():\n            return c\n\n    code = shutil.which('code')\n    if not code:\n        fail('VSCODE_CODE_CLI_NOT_FOUND')\n\n    try:\n        cp = Path(code).resolve()\n        if str(cp).startswith('/home/user/'):\n            fail('VSCODE_CODE_CLI_UNTRUSTED')\n    except Exception:\n        pass\n\n    return code\n\n\ndef _list_extensions() -> set[str]:\n    code_bin = _pick_code_bin()\n    try:\n        p = subprocess.run([code_bin, '--list-extensions', '--show-versions'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)\n        if p.returncode != 0:\n            fail('VSCODE_CODE_CLI_FAILED')\n        out = set()\n        for ln in p.stdout.splitlines():\n            ln = (ln or '').strip()\n            if not ln:\n                continue\n            out.add(ln.split('@', 1)[0].strip().lower())\n        return out\n    except SystemExit:\n        raise\n    except Exception:\n        fail('VSCODE_CODE_CLI_FAILED')\n\n\ndef _read_workspace_settings() -> dict:\n    try:\n        if not WORKSPACE_SETTINGS.exists():\n            fail('WORKSPACE_SETTINGS_MISSING')\n        raw = WORKSPACE_SETTINGS.read_text(encoding='utf-8')\n        return json.loads(raw) if raw.strip() else {}\n    except SystemExit:\n        raise\n    except Exception:\n        fail('WORKSPACE_SETTINGS_PARSE_ERROR')\n\n\ndef _disabled_ids_from_state_db(db_path: Path) -> set[str]:\n    if not db_path.exists():\n        fail('VSCODE_STATE_DB_NOT_FOUND')\n\n    try:\n        conn = sqlite3.connect(str(db_path))\n    except Exception:\n        fail('VSCODE_STATE_DB_UNREADABLE')\n\n    try:\n        cur = conn.cursor()\n        tables = [r[0] for r in cur.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()]\n        kv_tables = []\n        for t in tables:\n            try:\n                cols = [c[1] for c in cur.execute(f\"PRAGMA table_info({t})\").fetchall()]\n                if 'key' in cols and 'value' in cols:\n                    kv_tables.append(t)\n            except Exception:\n                continue\n        if not kv_tables:\n            fail('VSCODE_STATE_DB_SCHEMA_UNEXPECTED')\n\n        keys = (\n            'extensionsIdentifiers/disabled',\n            'extensionsIdentifiers/disabledExtensions',\n        )\n\n        for table in kv_tables:\n            for k in keys:\n                try:\n                    row = cur.execute(f\"SELECT value FROM {table} WHERE key=?\", (k,)).fetchone()\n                except Exception:\n                    row = None\n                if not row or row[0] is None:\n                    continue\n                raw = row[0]\n                try:\n                    data = json.loads(raw) if isinstance(raw, str) else raw\n                except Exception:\n                    data = None\n\n                disabled = set()\n                if isinstance(data, list):\n                    for it in data:\n                        if isinstance(it, str):\n                            disabled.add(it.strip().lower())\n                        elif isinstance(it, dict):\n                            iid = it.get('id') or it.get('identifier') or it.get('extensionId')\n                            if isinstance(iid, str):\n                                disabled.add(iid.strip().lower())\n                return disabled\n\n        return set()\n    finally:\n        try:\n            conn.close()\n        except Exception:\n            pass\n\n\ninstalled = _list_extensions()\nfor ext in REQ_EXTS:\n    if ext.lower() not in installed:\n        fail('VSCODE_EXTENSION_NOT_INSTALLED:' + ext)\n\n# Enabled check: fail if extension appears in disabled list.\ndisabled = _disabled_ids_from_state_db(STATE_DB)\nfor ext in REQ_EXTS:\n    if ext.lower() in disabled:\n        fail('VSCODE_EXTENSION_DISABLED:' + ext)\n\nws = _read_workspace_settings()\n\nfor k, exp in REQ_WORKSPACE_SETTINGS.items():\n    if k not in ws:\n        fail('WORKSPACE_SETTING_MISSING:' + k)\n    if ws.get(k) != exp:\n        fail('WORKSPACE_SETTING_WRONG:' + k)\n\nprint('TASK_SUCCESS')\n\nPY\n"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "TASK_SUCCESS"
+        ],
+        "exclude": [
+          "VSCODE_CODE_CLI_NOT_FOUND",
+          "VSCODE_CODE_CLI_UNTRUSTED",
+          "VSCODE_CODE_CLI_FAILED",
+          "VSCODE_STATE_DB_NOT_FOUND",
+          "VSCODE_STATE_DB_UNREADABLE",
+          "VSCODE_STATE_DB_SCHEMA_UNEXPECTED",
+          "VSCODE_EXTENSION_NOT_INSTALLED:",
+          "VSCODE_EXTENSION_DISABLED:",
+          "WORKSPACE_SETTINGS_MISSING",
+          "WORKSPACE_SETTINGS_PARSE_ERROR",
+          "WORKSPACE_SETTING_MISSING:",
+          "WORKSPACE_SETTING_WRONG:",
+          "timeout"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Installing VS Code extensions from the Extensions view",
+    "Configuring workspace settings in VS Code via the Settings UI and .vscode/settings.json",
+    "Setting up Flake8 in VS Code using the Microsoft Flake8 extension",
+    "Enabling format-on-save and Python analysis options in VS Code"
+  ],
+  "coverage": "VS Code Python beginner setup: install Python + Flake8 extensions, enable strict analysis settings, and configure workspace settings",
+  "task_id": "vs_code_formatting_005",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "snapshot": "os",
+  "instruction": "can you help me fix my Java setup? Right now my terminal prints a Java-related error when it starts, and sometimes `java` behaves differently depending on the kind of terminal/shell I open. Please make a backup of my current `~/.bash_profile` as `~/.bash_profile.bak`, then clean up the Java-related mess so Java 17 is the default everywhere (even after I log out and back in). Please keep my other shell settings as they are and make sure this works the same in both login and interactive shells.",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/terminal_java_setup_004/java_config.sh",
+            "path": "/tmp/java_config.sh"
+          }
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "chmod +x /tmp/java_config.sh && bash /tmp/java_config.sh && rm -f /tmp/java_config.sh"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 20
+      }
+    }
+  ],
+  "related_apps": [
+    "terminal"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "download",
+        "parameters": {
+          "files": [
+            {
+              "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/terminal_java_setup_004/java_setup_evaluator.sh",
+              "path": "/tmp/java_setup_evaluator.sh"
+            }
+          ]
+        }
+      }
+    ],
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "--noprofile",
+        "--norc",
+        "-c",
+        "chmod +x /tmp/java_setup_evaluator.sh && bash /tmp/java_setup_evaluator.sh && rm -f /tmp/java_setup_evaluator.sh"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "JAVA_PROFILE_OK"
+        ],
+        "exclude": [
+          "JAVA_PROFILE_FAIL"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Linux shell startup files (login vs interactive shells)",
+    "Environment variables (JAVA_HOME) and PATH ordering",
+    "Troubleshooting shell startup errors"
+  ],
+  "coverage": "Fix broken Java shell setup and ensure Java 17 is consistently configured (JAVA_HOME + PATH) for login and interactive shells.",
+  "task_id": "terminal_configuration_004",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

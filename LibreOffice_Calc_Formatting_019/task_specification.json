@@ -1,0 +1,237 @@
+{
+  "snapshot": "libreoffice_calc",
+  "instruction": "I need to evaluate marketing campaigns from the open spreadsheet. Filter for campaigns where 'Impressions' are over 500,000 and 'CTR' (Click-Through Rate) is greater than 1.2%. Add a column 'Cost_Per_Acquisition' to the right of 'Revenue' that shows how much was spent to acquire each converting customer. Add another column 'ROI' to the right of 'Cost_Per_Acquisition' that shows the return on investment as a percentage (profit relative to the campaign cost), and format it with two decimal places. Sort the filtered data by 'ROI' in descending order. Use conditional formatting to apply blue data bars to the 'Revenue' column to visualize performance. Finally, create a new sheet named 'Summary' and in cell A1 calculate the average ROI of the filtered campaigns using the SUBTOTAL function. Don't forget to save your changes.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "mkdir",
+          "-p",
+          "/home/user/marketing"
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_campaign_019/Campaign_Data_2024.ods",
+            "path": "/home/user/marketing/Campaign_Data_2024.ods"
+          }
+        ]
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/marketing/Campaign_Data_2024.ods"
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_calc"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "activate_window",
+        "parameters": {
+          "window_name": "Campaign_Data_2024.ods - LibreOffice Calc",
+          "strict": true
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 0.5
+        }
+      }
+    ],
+    "func": [
+      "check_include_exclude",
+      "check_include_exclude",
+      "check_include_exclude",
+      "check_include_exclude",
+      "check_include_exclude",
+      "check_include_exclude",
+      "check_include_exclude",
+      "check_include_exclude"
+    ],
+    "conj": "and",
+    "result": [
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nns_text = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0'\nfor table in root.iter('{' + ns_table + '}table'):\n    if table.get('{' + ns_table + '}name', '') != 'Campaigns':\n        continue\n    rows = list(table.iter('{' + ns_table + '}table-row'))\n    if rows:\n        hdr = list(rows[0].iter('{' + ns_table + '}table-cell'))\n        g1 = ''\n        h1 = ''\n        i1 = ''\n        if len(hdr) >= 7:\n            p = hdr[6].find('.//{' + ns_text + '}p') if hdr[6] is not None else None\n            g1 = (p.text or '').strip() if p is not None else ''\n        if len(hdr) >= 8:\n            p = hdr[7].find('.//{' + ns_text + '}p') if hdr[7] is not None else None\n            h1 = (p.text or '').strip() if p is not None else ''\n        if len(hdr) >= 9:\n            p = hdr[8].find('.//{' + ns_text + '}p') if hdr[8] is not None else None\n            i1 = (p.text or '').strip() if p is not None else ''\n        if g1.lower() == 'revenue' and h1.lower().replace('_', ' ').replace('-', ' ') == 'cost per acquisition' and i1.lower() == 'roi':\n            print('HEADERS_OK')\n    break"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nns_office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0'\nfor table in root.iter('{' + ns_table + '}table'):\n    if table.get('{' + ns_table + '}name', '') != 'Campaigns':\n        continue\n    rows = list(table.iter('{' + ns_table + '}table-row'))\n    roi_vals = []\n    for row in rows[1:100]:\n        cells = list(row.iter('{' + ns_table + '}table-cell'))\n        if len(cells) >= 9:\n            val = cells[8].get('{' + ns_office + '}value', '')\n            if val:\n                try:\n                    roi_vals.append(float(val))\n                except: pass\n    if len(roi_vals) >= 10:\n        desc = all(roi_vals[i] >= roi_vals[i+1] for i in range(len(roi_vals)-1))\n        if desc:\n            print('ROI_SORTED_DESCENDING')\n    break"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nns_style = 'urn:oasis:names:tc:opendocument:xmlns:style:1.0'\nns_number = 'urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0'\nns_office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0'\npct_styles = set()\nfor auto in root.iter('{' + ns_office + '}automatic-styles'):\n    for ps in auto.iter('{' + ns_number + '}percentage-style'):\n        name = ps.get('{' + ns_style + '}name', '')\n        for num in ps.iter('{' + ns_number + '}number'):\n            if num.get('{' + ns_number + '}decimal-places', '') == '2':\n                pct_styles.add(name)\npct_cell_styles = set()\nfor auto in root.iter('{' + ns_office + '}automatic-styles'):\n    for s in auto.iter('{' + ns_style + '}style'):\n        ds = s.get('{' + ns_style + '}data-style-name', '')\n        if ds in pct_styles:\n            pct_cell_styles.add(s.get('{' + ns_style + '}name', ''))\nformat_count = 0\ndata_row_count = 0\nfor table in root.iter('{' + ns_table + '}table'):\n    if table.get('{' + ns_table + '}name', '') != 'Campaigns':\n        continue\n    rows = list(table.iter('{' + ns_table + '}table-row'))\n    for row in rows[1:100]:\n        cells = list(row.iter('{' + ns_table + '}table-cell'))\n        if len(cells) >= 9:\n            has_data = cells[8].get('{' + ns_office + '}value', '')\n            if has_data:\n                data_row_count += 1\n                style = cells[8].get('{' + ns_table + '}style-name', '')\n                if style in pct_cell_styles:\n                    format_count += 1\n    break\nif data_row_count > 0 and format_count == data_row_count:\n    print('ROI_PERCENTAGE_FORMAT_OK')"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nhas_impressions_filter = False\nhas_ctr_filter = False\nhas_and_conjunction = False\nfor dbr in root.iter('{' + ns_table + '}database-range'):\n    target_range = dbr.get('{' + ns_table + '}target-range-address', '').upper()\n    if not target_range.startswith('CAMPAIGNS.'):\n        continue\n    filt = dbr.find('{' + ns_table + '}filter')\n    if filt is None:\n        continue\n    filt_and = filt.find('{' + ns_table + '}filter-and')\n    if filt_and is not None:\n        has_and_conjunction = True\n        for cond in filt_and.iter('{' + ns_table + '}filter-condition'):\n            field_num = cond.get('{' + ns_table + '}field-number', '')\n            operator = cond.get('{' + ns_table + '}operator', '')\n            threshold = cond.get('{' + ns_table + '}value', '')\n            if field_num == '2' and operator == '>' and threshold:\n                try:\n                    if float(threshold) == 500000:\n                        has_impressions_filter = True\n                except: pass\n            if field_num == '4' and operator == '>' and threshold:\n                try:\n                    if float(threshold) == 0.012:\n                        has_ctr_filter = True\n                except: pass\nif has_and_conjunction and has_impressions_filter and has_ctr_filter:\n    print('AUTOFILTER_WITH_AND_CONDITIONS')"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nimport re\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nns = 'urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0'\nfor table in root.iter('{' + ns_table + '}table'):\n    if table.get('{' + ns_table + '}name', '') != 'Campaigns':\n        continue\n    for cf in table.iter('{' + ns + '}conditional-formats'):\n        for fmt in cf.iter('{' + ns + '}conditional-format'):\n            target = fmt.get('{' + ns + '}target-range-address', '').upper()\n            if 'G' in target and 'CAMPAIGN' in target:\n                for db in fmt.iter('{' + ns + '}data-bar'):\n                    color = db.get('{' + ns + '}positive-color', '').lower()\n                    if color and len(color) >= 7:\n                        try:\n                            r = int(color[1:3], 16)\n                            g = int(color[3:5], 16)\n                            b = int(color[5:7], 16)\n                            if b > r and b > g and b >= 128:\n                                print('BLUE_DATA_BAR_ON_REVENUE')\n                        except: pass"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nimport re\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nns_office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0'\nformula_count = 0\nfiltered_row_count = 0\nfor table in root.iter('{' + ns_table + '}table'):\n    if table.get('{' + ns_table + '}name', '') != 'Campaigns':\n        continue\n    rows = list(table.iter('{' + ns_table + '}table-row'))\n    for row in rows[1:100]:\n        cells = list(row.iter('{' + ns_table + '}table-cell'))\n        if len(cells) >= 9:\n            has_roi = cells[8].get('{' + ns_office + '}value', '')\n            if has_roi:\n                filtered_row_count += 1\n                formula = cells[7].get('{' + ns_table + '}formula', '')\n                if formula and re.search(r'\\[\\.D\\d+\\].*?/.*?\\[\\.F\\d+\\]', formula, re.IGNORECASE):\n                    formula_count += 1\n    break\nif filtered_row_count >= 10 and formula_count == filtered_row_count:\n    print('CPA_FORMULA_FOUND')"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nimport re\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nns_office = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0'\nformula_count = 0\nfiltered_row_count = 0\nfor table in root.iter('{' + ns_table + '}table'):\n    if table.get('{' + ns_table + '}name', '') != 'Campaigns':\n        continue\n    rows = list(table.iter('{' + ns_table + '}table-row'))\n    for row in rows[1:100]:\n        cells = list(row.iter('{' + ns_table + '}table-cell'))\n        if len(cells) >= 9:\n            has_roi = cells[8].get('{' + ns_office + '}value', '')\n            if has_roi:\n                filtered_row_count += 1\n                formula = cells[8].get('{' + ns_table + '}formula', '')\n                if formula and re.search(r'\\(\\[\\.G\\d+\\].*?-.*?\\[\\.D\\d+\\]\\).*?/.*?\\[\\.D\\d+\\]', formula, re.IGNORECASE):\n                    formula_count += 1\n    break\nif filtered_row_count >= 10 and formula_count == filtered_row_count:\n    print('ROI_FORMULA_FOUND')"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport xml.etree.ElementTree as ET\nimport re\nz = zipfile.ZipFile('/home/user/marketing/Campaign_Data_2024.ods')\nxml = z.read('content.xml').decode()\nroot = ET.fromstring(xml)\nns_table = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'\nfor table in root.iter('{' + ns_table + '}table'):\n    tname = table.get('{' + ns_table + '}name', '')\n    if tname == 'Summary':\n        rows = list(table.iter('{' + ns_table + '}table-row'))\n        if rows:\n            cells = list(rows[0].iter('{' + ns_table + '}table-cell'))\n            if cells:\n                formula = cells[0].get('{' + ns_table + '}formula', '')\n                if formula:\n                    has_subtotal = re.search(r'SUBTOTAL', formula, re.IGNORECASE)\n                    has_avg_code = re.search(r'SUBTOTAL\\s*\\(\\s*(1|101)\\s*[;,]', formula, re.IGNORECASE)\n                    has_col_i = re.search(r'\\.I\\d+', formula, re.IGNORECASE)\n                    if has_subtotal and has_avg_code and has_col_i:\n                        print('SUMMARY_SUBTOTAL_AVG_ROI')\n                        break"
+        ]
+      }
+    ],
+    "expected": [
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "HEADERS_OK"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "ROI_SORTED_DESCENDING"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "ROI_PERCENTAGE_FORMAT_OK"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "AUTOFILTER_WITH_AND_CONDITIONS"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "BLUE_DATA_BAR_ON_REVENUE"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "CPA_FORMULA_FOUND"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "ROI_FORMULA_FOUND"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "SUMMARY_SUBTOTAL_AVG_ROI"
+          ],
+          "exclude": []
+        }
+      }
+    ],
+    "options": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "knowledge_points": [
+    "LibreOffice Calc AutoFilter and Standard Filter",
+    "Multi-condition AND filtering",
+    "Column insertion and naming",
+    "Formula creation (division, subtraction)",
+    "Percentage formatting with decimal places",
+    "Sorting filtered data",
+    "Conditional formatting with colored data bars",
+    "Sheet creation and naming",
+    "SUBTOTAL function for filtered averages"
+  ],
+  "coverage": "Advanced LibreOffice Calc data analysis workflow including filtering, calculated columns, formatting, sorting, conditional formatting, and summary calculations",
+  "task_id": "libreoffice_calc_formatting_019",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

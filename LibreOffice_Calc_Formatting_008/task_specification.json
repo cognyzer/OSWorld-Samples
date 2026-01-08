@@ -1,0 +1,83 @@
+{
+  "snapshot": "libreoffice_calc",
+  "instruction": "I need to manage my small shop's inventory in `/home/user/Documents/shop_inventory.xlsx`. Please apply conditional formatting to the 'Stock Level' column (C2:C50) to highlight any item with 10 or fewer units in a light red background. Also, add data validation to the 'Status' column (D2:D50) to only allow the values 'In Stock', 'Low Stock', or 'Discontinued' from a dropdown list.",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_inventory_formatting_008/shop_inventory.xlsx",
+            "path": "/home/user/Documents/shop_inventory.xlsx"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_inventory_formatting_008/eval_inventory.sh",
+            "path": "/home/user/Desktop/eval_inventory.sh"
+          }
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "libreoffice",
+          "--calc",
+          "/home/user/Documents/shop_inventory.xlsx"
+        ]
+      }
+    },
+    {
+      "type": "activate_window",
+      "parameters": {
+        "window_name": "shop_inventory.xlsx - LibreOffice Calc",
+        "strict": false
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_calc"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-c",
+        "chmod +x /home/user/Desktop/eval_inventory.sh && /home/user/Desktop/eval_inventory.sh"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "PASS:"
+        ],
+        "exclude": [
+          "FAIL:"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Opening Excel files in LibreOffice Calc",
+    "Applying conditional formatting based on cell values",
+    "Creating and applying custom cell styles",
+    "Setting up data validation with dropdown lists",
+    "Selecting cell ranges in spreadsheets",
+    "Saving modified spreadsheet files"
+  ],
+  "coverage": "Advanced spreadsheet formatting and data validation in LibreOffice Calc",
+  "task_id": "libreoffice_calc_formatting_008",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

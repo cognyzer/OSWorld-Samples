@@ -1,0 +1,90 @@
+{
+  "snapshot": "libreoffice_calc",
+  "instruction": "A spreadsheet named 'WorkSettings.csv' is already open. Update the file so that the row with Setting \"Night Light\" has Value \"ON\", the row with Setting \"Color Temperature\" has Value \"3500\", the row with Setting \"Brightness\" has Value \"45\", and the row with Setting \"data_analyzer_agent\" is completely removed. Do not modify any other rows or columns. Do not reorder rows or columns. Save the result as WorkSettings-Updated.csv on the Desktop using  the default CSV format settings (comma as field delimiter, UTF-8 encoding, and default text quoting).",
+  "related_apps": [
+    "libreoffice_calc"
+  ],
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_csv_editing_015/WorkSettings.csv",
+            "path": "/home/user/Desktop/WorkSettings.csv"
+          }
+        ]
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/Desktop/WorkSettings.csv"
+      }
+    }
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "download",
+        "parameters": {
+          "files": [
+            {
+              "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_csv_editing_015/WorkSettings-Updated-GOLDEN.csv",
+              "path": "/home/user/.osworld_golden/WorkSettings-Updated-GOLDEN.csv"
+            }
+          ]
+        }
+      }
+    ],
+    "func": [
+      "compare_csv",
+      "check_accessibility_tree"
+    ],
+    "conj": "and",
+    "result": [
+      {
+        "type": "vm_file",
+        "path": "/home/user/Desktop/WorkSettings-Updated.csv",
+        "dest": "model_output.csv"
+      },
+      {
+        "type": "vm_file",
+        "path": "trajectories/8b0af141-fea9-45ad-b582-e6d10f5d1815/step_0_before.xml",
+        "dest": "a11y_step0.xml"
+      }
+    ],
+    "expected": [
+      {
+        "type": "vm_file",
+        "path": "/home/user/.osworld_golden/WorkSettings-Updated-GOLDEN.csv",
+        "dest": "golden.csv"
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "LibreOffice Calc"
+          ],
+          "exclude": [
+            "FAIL_NO_CALC_UI",
+            "FAIL"
+          ]
+        }
+      }
+    ]
+  },
+  "knowledge_points": [
+    "Editing structured CSV files while preserving row and column order.",
+    "Updating specific cell values based on row identifiers.",
+    "Removing entire rows from a dataset deterministically.",
+    "Producing output files that exactly match a golden reference.",
+    "Understanding outcome-based validation using compare_csv."
+  ],
+  "coverage": "Validates deterministic CSV editing by modifying specific setting values, deleting a deprecated row, and saving an updated file that exactly matches a golden reference.",
+  "task_id": "libreoffice_calc_formatting_015",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

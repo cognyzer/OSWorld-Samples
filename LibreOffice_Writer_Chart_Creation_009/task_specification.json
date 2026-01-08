@@ -1,0 +1,127 @@
+{
+  "snapshot": "libreoffice_writer",
+  "instruction": "The document '/home/user/Proposals/Project_Alpha.docx' is open in LibreOffice Writer.\n\nAt the end of page 1, insert a manual page break so that page 2 starts on a new page.\n\nOn page 2, first insert a Table of Contents at the top of the page. Set its title to 'Proposal Outline' and configure it to show only Heading 1 entries.\n\nBelow the Table of Contents on page 2, insert the image file '/home/user/Assets/placeholder_chart.svg'. Set the image anchor to 'As character' and resize the image so that its width is exactly 15 cm.\n\nDo not remove or replace the existing proposal content. Save the updated document as '/home/user/Proposals/Project_Alpha_final.odt'.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "mkdir -p /home/user/Proposals /home/user/Assets"
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_toc_image_009/Project_Alpha.docx",
+            "path": "/home/user/Proposals/Project_Alpha.docx"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_toc_image_009/placeholder_chart.svg",
+            "path": "/home/user/Assets/placeholder_chart.svg"
+          }
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/Proposals/Project_Alpha.docx"
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_writer"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "execute",
+        "parameters": {
+          "command": [
+            "bash",
+            "-lc",
+            "mkdir -p /home/user/evaluator"
+          ]
+        }
+      },
+      {
+        "type": "download",
+        "parameters": {
+          "files": [
+            {
+              "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_toc_image_009/odt_evaluator.py",
+              "path": "/home/user/evaluator/odt_evaluator.py"
+            }
+          ]
+        }
+      }
+    ],
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-lc",
+        "python3 /home/user/evaluator/odt_evaluator.py"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "FILE_OK",
+          "CONTENT_OK",
+          "PAGE_BREAK_AFTER_P1_OK",
+          "TOC_PRESENT_OK",
+          "TOC_TITLE_OK",
+          "TOC_LEVEL_OK",
+          "IMG_PRESENT_OK",
+          "IMG_BELOW_TOC_OK",
+          "ANCHOR_OK",
+          "WIDTH_OK"
+        ],
+        "exclude": [
+          "FILE_MISSING",
+          "CONTENT_MISSING",
+          "PAGE_BREAK_MISSING",
+          "TOC_MISSING",
+          "TOC_TITLE_BAD",
+          "TOC_LEVEL_BAD",
+          "IMG_MISSING",
+          "IMG_ABOVE_TOC",
+          "ANCHOR_BAD",
+          "WIDTH_BAD"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "LibreOffice Writer image anchoring and sizing",
+    "Manual page breaks and page layout control",
+    "Table of Contents configuration with restricted heading levels",
+    "ODT document structure validation"
+  ],
+  "coverage": "Single-app LibreOffice Writer task validating preservation of original content, image insertion with strict layout constraints, pagination, and Table of Contents configuration.",
+  "task_id": "libreoffice_writer_chart_creation_009",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

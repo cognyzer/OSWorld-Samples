@@ -1,0 +1,120 @@
+{
+  "snapshot": "chrome",
+  "instruction": "Configure Chrome's privacy and security settings to achieve the following final state. Set the Clear browsing data time range to 'All time'. Set Safe Browsing to 'Enhanced protection'. Set third-party cookies to 'Block all third-party cookies' and enable 'Send a \"Do Not Track\" request'. Set the default permission to 'Don't allow' for Location, Camera, Microphone, Notifications, and Pop-ups and redirects. Add an exception allowing 'https://workspace.google.com' to use the Microphone with permission 'Allow'. Add an exception allowing 'https://github.com' to send Pop-ups with permission 'Allow'. Ensure that no other exceptions exist for Microphone or Pop-ups beyond these two specified exceptions.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-c",
+          "echo {CLIENT_PASSWORD} | sudo apt install socat -y"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "google-chrome",
+          "--remote-debugging-port=1337"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "socat",
+          "tcp-listen:9222,fork",
+          "tcp:localhost:1337"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    },
+    {
+      "type": "chrome_open_tabs",
+      "parameters": {
+        "urls_to_open": [
+          "chrome://settings/clearBrowserData",
+          "chrome://settings/security",
+          "chrome://settings/cookies",
+          "chrome://settings/content/location",
+          "chrome://settings/content/camera",
+          "chrome://settings/content/microphone",
+          "chrome://settings/content/notifications",
+          "chrome://settings/content/popups"
+        ]
+      }
+    }
+  ],
+  "related_apps": [
+    "chrome"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "python3",
+        "-c",
+        "#!/usr/bin/env python3\nimport json\nimport os\nimport sys\nfrom pathlib import Path\nfrom urllib.parse import urlparse\n\ndef find_chrome_preferences():\n    possible_paths = [\n        Path.home() / \".config\" / \"google-chrome\" / \"Default\" / \"Preferences\",\n        Path.home() / \".config\" / \"chromium\" / \"Default\" / \"Preferences\",\n        Path.home() / \"snap\" / \"chromium\" / \"common\" / \"chromium\" / \"Default\" / \"Preferences\",\n    ]\n    for path in possible_paths:\n        if path.exists():\n            return path\n    return None\n\ndef load_preferences():\n    prefs_path = find_chrome_preferences()\n    if not prefs_path:\n        print(\"ERROR_PREFERENCES_FILE_NOT_FOUND\")\n        sys.exit(1)\n    try:\n        with open(prefs_path, \"r\", encoding=\"utf-8\") as f:\n            return json.load(f)\n    except Exception as e:\n        print(f\"ERROR_LOADING_PREFERENCES: {e}\")\n        sys.exit(1)\n\ndef verify_clear_data_timerange(prefs):\n    try:\n        time_period = prefs.get(\"browser\", {}).get(\"clear_data\", {}).get(\"time_period\")\n        if time_period == 4:\n            print(\"SUCCESS_CLEAR_DATA_TIMERANGE_ALL_TIME\")\n            return True\n        print(f\"FAILURE_CLEAR_DATA_TIMERANGE_INCORRECT: Expected 4, got {time_period}\")\n        return False\n    except Exception as e:\n        print(f\"ERROR_CHECKING_TIMERANGE: {e}\")\n        return False\n\ndef verify_safe_browsing_enhanced(prefs):\n    try:\n        enhanced = prefs.get(\"safebrowsing\", {}).get(\"enhanced\")\n        if enhanced is True:\n            print(\"SUCCESS_SAFE_BROWSING_ENHANCED\")\n            return True\n        print(f\"FAILURE_SAFE_BROWSING_NOT_ENHANCED: enhanced={enhanced}\")\n        return False\n    except Exception as e:\n        print(f\"ERROR_CHECKING_SAFE_BROWSING: {e}\")\n        return False\n\ndef verify_block_third_party_cookies(prefs):\n    try:\n        cookie_mode = prefs.get(\"profile\", {}).get(\"cookie_controls_mode\")\n        if cookie_mode == 1:\n            print(\"SUCCESS_COOKIES_BLOCK_THIRD_PARTY\")\n            return True\n        print(f\"FAILURE_THIRD_PARTY_COOKIES_NOT_BLOCKED: cookie_controls_mode={cookie_mode}\")\n        return False\n    except Exception as e:\n        print(f\"ERROR_CHECKING_THIRD_PARTY_COOKIES: {e}\")\n        return False\n\ndef verify_do_not_track(prefs):\n    try:\n        dnt_enabled = prefs.get(\"enable_do_not_track\")\n        if dnt_enabled is True:\n            print(\"SUCCESS_DO_NOT_TRACK_ENABLED\")\n            return True\n        print(f\"FAILURE_DO_NOT_TRACK_NOT_ENABLED: {dnt_enabled}\")\n        return False\n    except Exception as e:\n        print(f\"ERROR_CHECKING_DO_NOT_TRACK: {e}\")\n        return False\n\ndef verify_default_permission(prefs, key, name):\n    try:\n        value = prefs.get(\"profile\", {}).get(\"default_content_setting_values\", {}).get(key)\n        if key == 'popups':\n            if value is None:\n                print(f\"SUCCESS_DEFAULT_{name}_BLOCKED\")\n                return True\n        if value == 2:\n            print(f\"SUCCESS_DEFAULT_{name}_BLOCKED\")\n            return True\n        print(f\"FAILURE_{name}_NOT_BLOCKED: Expected 2, got {value}\")\n        return False\n    except Exception as e:\n        print(f\"ERROR_CHECKING_{name}: {e}\")\n        return False\n\ndef extract_host_from_pattern(pattern):\n    try:\n        if \"://\" in pattern:\n            parsed = urlparse(pattern)\n            host = parsed.netloc.split(\":\")[0] if parsed.netloc else None\n            return parsed.scheme, host\n        if pattern.startswith(\"[*.]\"):\n            return None, pattern\n        host = pattern.split(\"/\")[0].split(\":\")[0]\n        return None, host\n    except Exception:\n        return None, None\n\ndef normalize_host_for_comparison(host):\n    if not host:\n        return None\n    if host.startswith(\"[*.]\"):\n        return host[4:]\n    return host\n\ndef verify_exception(prefs, setting_key, host_required, scheme_required, label):\n    try:\n        exceptions = prefs.get(\"profile\", {}).get(\"content_settings\", {}).get(\"exceptions\", {}).get(setting_key, {})\n        for pattern, settings in exceptions.items():\n            if settings.get(\"setting\") == 1:\n                scheme, host = extract_host_from_pattern(pattern)\n                normalized_host = normalize_host_for_comparison(host)\n                if normalized_host == host_required:\n                    if scheme_required:\n                        if scheme != scheme_required:\n                            continue\n                    print(f\"SUCCESS_EXCEPTION_{label}\")\n                    return True\n        print(f\"FAILURE_EXCEPTION_{label}_NOT_FOUND\")\n        return False\n    except Exception as e:\n        print(f\"ERROR_CHECKING_EXCEPTION_{label}: {e}\")\n        return False\n\ndef verify_no_extra_exceptions(prefs, setting_key, allowed_hosts, label):\n    try:\n        exceptions = prefs.get(\"profile\", {}).get(\"content_settings\", {}).get(\"exceptions\", {}).get(setting_key, {})\n        host_counts = {host: 0 for host in allowed_hosts}\n        extra_exceptions = []\n        for pattern, settings in exceptions.items():\n            scheme, host = extract_host_from_pattern(pattern)\n            normalized_host = normalize_host_for_comparison(host)\n            if normalized_host in allowed_hosts:\n                host_counts[normalized_host] += 1\n            elif normalized_host:\n                setting_value = settings.get(\"setting\")\n                setting_name = {0: \"BLOCK\", 1: \"ALLOW\", 2: \"ASK\"}.get(setting_value, f\"UNKNOWN({setting_value})\")\n                extra_exceptions.append(f\"{pattern} ({setting_name})\")\n        if extra_exceptions:\n            print(f\"FAILURE_EXTRA_EXCEPTIONS_{label}: Found unexpected host exceptions: {', '.join(extra_exceptions)}\")\n            return False\n        for host, count in host_counts.items():\n            if count == 0:\n                print(f\"FAILURE_EXTRA_EXCEPTIONS_{label}: Missing required exception for {host}\")\n                return False\n            if count > 1:\n                print(f\"FAILURE_EXTRA_EXCEPTIONS_{label}: Found {count} exceptions for {host}, expected exactly 1\")\n                return False\n        print(f\"SUCCESS_NO_EXTRA_EXCEPTIONS_{label}\")\n        return True\n    except Exception as e:\n        print(f\"ERROR_CHECKING_EXTRA_EXCEPTIONS_{label}: {e}\")\n        return False\n\ndef main():\n    print(\"Starting Chrome privacy settings verification...\")\n    prefs = load_preferences()\n    results = [\n        verify_clear_data_timerange(prefs),\n        verify_safe_browsing_enhanced(prefs),\n        verify_block_third_party_cookies(prefs),\n        verify_do_not_track(prefs),\n        verify_default_permission(prefs, \"geolocation\", \"LOCATION\"),\n        verify_default_permission(prefs, \"media_stream_camera\", \"CAMERA\"),\n        verify_default_permission(prefs, \"media_stream_mic\", \"MICROPHONE\"),\n        verify_default_permission(prefs, \"notifications\", \"NOTIFICATIONS\"),\n        verify_default_permission(prefs, \"popups\", \"POPUPS\"),\n        verify_exception(prefs, \"media_stream_mic\", \"workspace.google.com\", \"https\", \"MIC_GOOGLE_MEET\"),\n        verify_exception(prefs, \"popups\", \"github.com\", \"https\", \"POPUPS_GITHUB\"),\n        verify_no_extra_exceptions(prefs, \"media_stream_mic\", [\"workspace.google.com\"], \"MIC\"),\n        verify_no_extra_exceptions(prefs, \"popups\", [\"github.com\"], \"POPUPS\"),\n    ]\n    passed = sum(results)\n    total = len(results)\n    print(\"\\n=== VERIFICATION SUMMARY ===\")\n    print(f\"Passed: {passed}/{total} checkpoints\")\n    sys.exit(0 if passed == total else 1)\n\nif __name__ == \"__main__\":\n    main()\n"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "SUCCESS_CLEAR_DATA_TIMERANGE_ALL_TIME",
+          "SUCCESS_SAFE_BROWSING_ENHANCED",
+          "SUCCESS_COOKIES_BLOCK_THIRD_PARTY",
+          "SUCCESS_DO_NOT_TRACK_ENABLED",
+          "SUCCESS_DEFAULT_LOCATION_BLOCKED",
+          "SUCCESS_DEFAULT_CAMERA_BLOCKED",
+          "SUCCESS_DEFAULT_MICROPHONE_BLOCKED",
+          "SUCCESS_DEFAULT_NOTIFICATIONS_BLOCKED",
+          "SUCCESS_DEFAULT_POPUPS_BLOCKED",
+          "SUCCESS_EXCEPTION_MIC_GOOGLE_MEET",
+          "SUCCESS_EXCEPTION_POPUPS_GITHUB",
+          "SUCCESS_NO_EXTRA_EXCEPTIONS_MIC",
+          "SUCCESS_NO_EXTRA_EXCEPTIONS_POPUPS"
+        ],
+        "exclude": [
+          "FAILURE_",
+          "ERROR_"
+        ]
+      }
+    },
+    "postconfig": [
+      {
+        "type": "activate_window",
+        "parameters": {
+          "window_name": "Google Chrome",
+          "strict": true
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 2
+        }
+      }
+    ]
+  },
+  "knowledge_points": [
+    "Chrome basic functionality",
+    "Privacy features",
+    "Task completion verification"
+  ],
+  "coverage": "Chrome task: Privacy functionality",
+  "task_id": "chrome_configuration_018",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

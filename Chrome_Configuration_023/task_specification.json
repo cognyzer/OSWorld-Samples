@@ -1,0 +1,68 @@
+{
+  "snapshot": "chrome",
+  "instruction": "Configure Google Chrome so that the following final state is true:\n\n1) The default font size is set to the value corresponding to \"Very large\".\n2) The configured font families are:\n   - Standard font: Ubuntu\n   - Serif font: Liberation Serif\n   - Sans-serif font: Liberation Sans\n   - Fixed-width font: Ubuntu Mono\n3) A bookmarks-bar folder named \"Access_Resources\" exists.\n4) Inside that folder, there is exactly one bookmark with:\n   - Title: WAI_Guide\n   - URL: https://www.w3.org/WAI/\n\nOther Chrome settings and bookmarks may remain unchanged. Leave Chrome open when finished.",
+  "config": [
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "google-chrome",
+          "--remote-debugging-port=1337",
+          "--no-first-run",
+          "--no-default-browser-check"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    }
+  ],
+  "related_apps": [
+    "chrome"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-lc",
+        "python3 << 'PY'\nimport json\nimport sys\nimport subprocess\nfrom pathlib import Path\n\n# ------------------ Chrome must still be running ------------------\ntry:\n    subprocess.run(\n        ['pgrep', '-f', 'google-chrome'],\n        check=True,\n        stdout=subprocess.DEVNULL\n    )\nexcept subprocess.CalledProcessError:\n    print('FAIL_CHROME_NOT_RUNNING')\n    sys.exit(0)\n\n# ------------------ Locate Chrome profile ------------------\nhome = Path.home()\nprofiles = [\n    home / '.config' / 'google-chrome' / 'Default',\n    home / '.config' / 'chromium' / 'Default',\n    home / 'snap' / 'chromium' / 'common' / 'chromium' / 'Default'\n]\n\nprofile = next(\n    (p for p in profiles if (p / 'Preferences').exists()),\n    None\n)\n\nif not profile:\n    print('FAIL_PROFILE_NOT_FOUND')\n    sys.exit(0)\n\nprefs = json.loads((profile / 'Preferences').read_text())\n\n# ------------------ Appearance checks ------------------\n# Font size: \"Very large\" \u2192 24\nif prefs.get('webkit', {}).get('webprefs', {}).get('default_font_size') != 24:\n    print('FAIL_FONT_SIZE')\n    sys.exit(0)\n\n# ------------------ Font family checks ------------------\nfonts = prefs.get('webkit', {}).get('webprefs', {}).get('fonts', {})\n\nif fonts.get('standard', {}).get('Zyyy') != 'Ubuntu':\n    print('FAIL_FONT_STANDARD')\n    sys.exit(0)\n\nif fonts.get('serif', {}).get('Zyyy') != 'Liberation Serif':\n    print('FAIL_FONT_SERIF')\n    sys.exit(0)\n\nif fonts.get('sansserif', {}).get('Zyyy') != 'Liberation Sans':\n    print('FAIL_FONT_SANS')\n    sys.exit(0)\n\nif fonts.get('fixed', {}).get('Zyyy') != 'Ubuntu Mono':\n    print('FAIL_FONT_FIXED')\n    sys.exit(0)\n\n# ------------------ Bookmark checks ------------------\nbm = json.loads((profile / 'Bookmarks').read_text())\n\nfolder = None\nfor child in bm['roots']['bookmark_bar'].get('children', []):\n    if child.get('type') == 'folder' and child.get('name') == 'Access_Resources':\n        folder = child\n        break\n\nif not folder:\n    print('FAIL_BOOKMARK_FOLDER')\n    sys.exit(0)\n\nmatches = [\n    c for c in folder.get('children', [])\n    if c.get('type') == 'url'\n    and c.get('name') == 'WAI_Guide'\n    and c.get('url') == 'https://www.w3.org/WAI/'\n]\n\nif len(matches) != 1:\n    print('FAIL_BOOKMARK_ENTRY')\n    sys.exit(0)\n\n# ------------------ Success ------------------\nprint('PASS')\nPY"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "PASS"
+        ],
+        "exclude": [
+          "FAIL_CHROME_NOT_RUNNING",
+          "FAIL_PROFILE_NOT_FOUND",
+          "FAIL_FONT_SIZE",
+          "FAIL_FONT_STANDARD",
+          "FAIL_FONT_SERIF",
+          "FAIL_FONT_SANS",
+          "FAIL_FONT_FIXED",
+          "FAIL_BOOKMARK_FOLDER",
+          "FAIL_BOOKMARK_ENTRY"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Chrome appearance configuration",
+    "Font family customization in Chrome",
+    "Bookmark management on the Bookmarks bar",
+    "Deterministic Chrome profile validation"
+  ],
+  "coverage": "Chrome task that configures font appearance and bookmark structure, validated through deterministic inspection of Chrome profile files with no reward-hacking paths.",
+  "task_id": "chrome_configuration_023",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

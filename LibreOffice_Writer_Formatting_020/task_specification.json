@@ -1,0 +1,111 @@
+{
+  "snapshot": "libreoffice_writer",
+  "instruction": "The IT department's January 2024 update document is already open in LibreOffice Writer (/home/user/Desktop/IT_Company_Update_Jan_2024.docx). Please format this document for internal distribution: (1) Add a right-aligned header with the text 'Internal Use Only', (2) Insert a centered page number field in the footer, and (3) Replace all occurrences of 'Meridian Technologies' with 'Apex Global Systems' throughout the document. Save the changes to the existing file.",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_find_replace_020/IT_Company_Update_Jan_2024.docx",
+            "path": "/home/user/Desktop/IT_Company_Update_Jan_2024.docx"
+          }
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/Desktop/IT_Company_Update_Jan_2024.docx"
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    },
+    {
+      "type": "activate_window",
+      "parameters": {
+        "window_name": "IT_Company_Update_Jan_2024.docx - LibreOffice Writer",
+        "strict": false
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_writer"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "command",
+        "parameters": {
+          "command": [
+            "pip3",
+            "install",
+            "python-docx",
+            "--quiet"
+          ]
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 2.0
+        }
+      }
+    ],
+    "func": [
+      "check_include_exclude"
+    ],
+    "expected": [
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "ALL_CHECKS_PASSED"
+          ],
+          "exclude": [
+            "HEADER_TEXT_MISSING",
+            "HEADER_ALIGNMENT_WRONG",
+            "FOOTER_PAGENUM_MISSING",
+            "FOOTER_ALIGNMENT_WRONG",
+            "TEXT_REPLACEMENT_INCOMPLETE",
+            "CONTENT_MISSING",
+            "EXCEPTION"
+          ]
+        }
+      }
+    ],
+    "result": [
+      {
+        "type": "vm_command_line",
+        "command": [
+          "bash",
+          "-c",
+          "python3 << 'PYEOF'\nfrom docx import Document\nfrom docx.enum.text import WD_PARAGRAPH_ALIGNMENT\nimport sys\nimport os\n\npath = '/home/user/Desktop/IT_Company_Update_Jan_2024.docx'\nissues = []\n\n# Utility: check if footer contains a PAGE field and return the footer part element\ndef footer_has_page_field(doc):\n    ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}\n    for rel in doc.part.rels.values():\n        if 'footer' in rel.reltype:\n            part = rel.target_part\n            root = part.element\n            # Check for simple field: w:fldSimple with PAGE instr\n            for fld in root.findall('.//w:fldSimple', ns):\n                instr_attr = fld.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}instr') or ''\n                if 'PAGE' in instr_attr.upper():\n                    return True, root, part\n            # Check for complex field: scan paragraphs for fldChar begin + instrText with PAGE\n            for para in root.findall('.//w:p', ns):\n                for instr in para.findall('.//w:instrText', ns):\n                    if 'PAGE' in (instr.text or '').upper():\n                        return True, root, part\n                runs = para.findall('.//w:r', ns)\n                for i, run in enumerate(runs):\n                    fld_chars = run.findall('.//w:fldChar', ns)\n                    for fld_char in fld_chars:\n                        fld_type = fld_char.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}fldCharType')\n                        if fld_type == 'begin':\n                            for instr in run.findall('.//w:instrText', ns):\n                                if 'PAGE' in (instr.text or '').upper():\n                                    return True, root, part\n                            for j in range(i + 1, len(runs)):\n                                for instr in runs[j].findall('.//w:instrText', ns):\n                                    if 'PAGE' in (instr.text or '').upper():\n                                        return True, root, part\n            for instr in root.findall('.//w:instrText', ns):\n                if 'PAGE' in (instr.text or '').upper():\n                    return True, root, part\n    return False, None, None\n\ndef get_effective_alignment(para, ns):\n    jc = para.find('.//w:jc', ns)\n    if jc is not None:\n        val = jc.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val')\n        if val:\n            return val\n    return None\n\ntry:\n    doc = Document(path)\n    sec = doc.sections[0]\n    ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}\n    \n    # Check 1: Header text 'Internal Use Only' with RIGHT alignment\n    header = sec.header\n    header_found = False\n    header_align_ok = False\n    for para in header.paragraphs:\n        if 'Internal Use Only' in para.text:\n            header_found = True\n            align = para.alignment or para.paragraph_format.alignment\n            if align == WD_PARAGRAPH_ALIGNMENT.RIGHT:\n                header_align_ok = True\n            else:\n                para_xml = para._p\n                jc = para_xml.find('.//w:jc', ns)\n                if jc is not None:\n                    val = jc.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val')\n                    if val == 'right':\n                        header_align_ok = True\n            break\n    if not header_found:\n        issues.append('HEADER_TEXT_MISSING')\n    elif not header_align_ok:\n        issues.append('HEADER_ALIGNMENT_WRONG')\n    \n    # Check 2: Footer page number field (PAGE field) with CENTER alignment\n    page_field_ok, footer_element, footer_part = footer_has_page_field(doc)\n    footer_align_ok = False\n    if page_field_ok and footer_element is not None:\n        for p in footer_element.findall('.//w:p', ns):\n            has_page_in_para = False\n            for instr in p.findall('.//w:instrText', ns):\n                if 'PAGE' in (instr.text or '').upper():\n                    has_page_in_para = True\n                    break\n            if not has_page_in_para:\n                for fld in p.findall('.//w:fldSimple', ns):\n                    instr_attr = fld.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}instr') or ''\n                    if 'PAGE' in instr_attr.upper():\n                        has_page_in_para = True\n                        break\n            if not has_page_in_para:\n                runs = p.findall('.//w:r', ns)\n                for i, run in enumerate(runs):\n                    fld_chars = run.findall('.//w:fldChar', ns)\n                    for fld_char in fld_chars:\n                        fld_type = fld_char.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}fldCharType')\n                        if fld_type == 'begin':\n                            for instr in run.findall('.//w:instrText', ns):\n                                if 'PAGE' in (instr.text or '').upper():\n                                    has_page_in_para = True\n                                    break\n                            if not has_page_in_para:\n                                for j in range(i + 1, len(runs)):\n                                    for instr in runs[j].findall('.//w:instrText', ns):\n                                        if 'PAGE' in (instr.text or '').upper():\n                                            has_page_in_para = True\n                                            break\n                                    if has_page_in_para:\n                                        break\n            if has_page_in_para:\n                align_val = get_effective_alignment(p, ns)\n                if align_val == 'center':\n                    footer_align_ok = True\n                    break\n                footer = sec.footer\n                for idx, footer_para in enumerate(footer.paragraphs):\n                    para_xml = footer_para._p\n                    has_page_check = False\n                    for instr in para_xml.findall('.//w:instrText', ns):\n                        if 'PAGE' in (instr.text or '').upper():\n                            has_page_check = True\n                            break\n                    if not has_page_check:\n                        for fld in para_xml.findall('.//w:fldSimple', ns):\n                            instr_attr = fld.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}instr') or ''\n                            if 'PAGE' in instr_attr.upper():\n                                has_page_check = True\n                                break\n                    if has_page_check:\n                        para_align = footer_para.alignment or footer_para.paragraph_format.alignment\n                        if para_align == WD_PARAGRAPH_ALIGNMENT.CENTER:\n                            footer_align_ok = True\n                            break\n                break\n    if not page_field_ok:\n        issues.append('FOOTER_PAGENUM_MISSING')\n    elif not footer_align_ok:\n        issues.append('FOOTER_ALIGNMENT_WRONG')\n    \n    # Check 3: Text replacement verification - 'Meridian Technologies' should be replaced with 'Apex Global Systems'\n    # Check body text\n    body_text = ' '.join([p.text for p in doc.paragraphs]).lower()\n    \n    # Also check headers and footers for all sections\n    header_footer_text = ''\n    for section in doc.sections:\n        for para in section.header.paragraphs:\n            header_footer_text += ' ' + para.text.lower()\n        for para in section.footer.paragraphs:\n            header_footer_text += ' ' + para.text.lower()\n    \n    all_text = body_text + header_footer_text\n    \n    # Check that old text is NOT present anywhere and new text IS present in body\n    has_old_text = 'meridian technologies' in all_text\n    has_new_text = 'apex global systems' in body_text\n    \n    if has_old_text or not has_new_text:\n        issues.append('TEXT_REPLACEMENT_INCOMPLETE')\n    \n    # Check 4: Content preservation (safeguard) - verify document has substantial content\n    required_phrases = [\n        'monthly it operations report',\n        'january 2024',\n        'executive summary',\n        'infrastructure operations',\n        'security operations',\n        'application services',\n        'end user computing',\n        'project portfolio',\n        'budget'\n    ]\n    \n    found_phrases = 0\n    for phrase in required_phrases:\n        if phrase in body_text:\n            found_phrases += 1\n    \n    # Require majority of phrases to be present\n    if found_phrases < 5:\n        issues.append('CONTENT_MISSING')\n    \n    # Check minimum paragraph count (document has many paragraphs)\n    non_empty_paras = [p for p in doc.paragraphs if p.text.strip()]\n    if len(non_empty_paras) < 20:\n        issues.append('CONTENT_MISSING')\n    \n    # Note: File existence is implicitly verified by successful Document(path) call above\n    \n    if len(issues) == 0:\n        print('ALL_CHECKS_PASSED')\n    else:\n        # Remove duplicates\n        print(':'.join(list(dict.fromkeys(issues))))\nexcept Exception as e:\n    print('EXCEPTION:' + str(e))\n    sys.exit(1)\nPYEOF\n"
+        ]
+      }
+    ]
+  },
+  "knowledge_points": [
+    "Inserting and formatting headers and footers in LibreOffice Writer.",
+    "Adding page number fields to document footers.",
+    "Applying text alignment (right and center) to headers and footers.",
+    "Replacing text throughout a document (Find & Replace is an efficient method).",
+    "Saving documents in LibreOffice Writer."
+  ],
+  "coverage": "Document formatting, header/footer insertion, page numbering, text alignment, and text replacement in LibreOffice Writer",
+  "task_id": "libreoffice_writer_formatting_020",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

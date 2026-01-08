@@ -1,0 +1,111 @@
+{
+  "snapshot": "os",
+  "instruction": "Help user 'jkim' with data management. First, clean up their home directory by deleting all files ending in '.tmp' and '.bak'. Then, create a directory '/home/jkim/backups'. Finally, create an executable script at '/home/jkim/backup_script.sh' that copies the entire contents of '/home/jkim/Documents/' to the backups folder using rsync. The script should be owned by 'jkim' and have permissions set to 700 (executable only by owner).",
+  "related_apps": [
+    "terminal",
+    "os"
+  ],
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/terminal_backup_script_021/setup_jkim_env.sh",
+            "path": "/tmp/setup_jkim_env.sh"
+          }
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "chmod +x /tmp/setup_jkim_env.sh && echo 'password' | sudo -S /tmp/setup_jkim_env.sh && rm -f /tmp/setup_jkim_env.sh"
+        ]
+      }
+    }
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "execute",
+        "parameters": {
+          "command": [
+            "bash",
+            "-lc",
+            "mkdir -p /home/user/evaluator"
+          ]
+        }
+      },
+      {
+        "type": "download",
+        "parameters": {
+          "files": [
+            {
+              "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/terminal_backup_script_021/backup_script_evaluator.py",
+              "path": "/home/user/evaluator/backup_script_evaluator.py"
+            }
+          ]
+        }
+      }
+    ],
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-lc",
+        "python3 /home/user/evaluator/backup_script_evaluator.py"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "TMP_FILES_REMOVED",
+          "BAK_FILES_REMOVED",
+          "BACKUPS_DIR_EXISTS",
+          "SCRIPT_EXISTS",
+          "SHEBANG_OK",
+          "RSYNC_COMMAND_OK",
+          "OWNER_OK",
+          "PERMS_OK",
+          "EXECUTABLE_OK",
+          "ALL_CHECKS_PASSED"
+        ],
+        "exclude": [
+          "TMP_FILES_STILL_PRESENT",
+          "BAK_FILES_STILL_PRESENT",
+          "BACKUPS_DIR_MISSING",
+          "SCRIPT_MISSING",
+          "SHEBANG_MISSING",
+          "RSYNC_COMMAND_MISSING",
+          "OWNER_MISMATCH",
+          "PERMS_BAD",
+          "EXECUTABLE_BAD",
+          "SCRIPT_READ_ERROR",
+          "OWNER_CHECK_ERROR",
+          "PERMS_CHECK_ERROR"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "File cleanup using find command with wildcards",
+    "Directory creation with mkdir",
+    "Shell script creation with proper shebang",
+    "rsync command for directory synchronization",
+    "Unix file ownership with chown",
+    "Unix permission semantics and chmod",
+    "Using sudo for privileged operations"
+  ],
+  "coverage": "Validates file cleanup operations, directory creation, shell script creation with correct content, proper file ownership, and executable permissions.",
+  "task_id": "terminal_table_insertion_021",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

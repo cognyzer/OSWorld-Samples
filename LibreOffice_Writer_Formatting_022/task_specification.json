@@ -1,0 +1,84 @@
+{
+  "snapshot": "libreoffice_writer",
+  "instruction": "I'm organizing my recipes in ~/Documents/Personal/family_recipes.rtf. Please format this document. Add a centered header that says 'Classic Italian Recipes'. Then, under the 'Lasagna' recipe preparation instructions, add a table for ingredients - it should have 2 columns and 4 rows, with the first row containing 'Amount' and 'Ingredient' in bold. Make sure all the original recipe content stays intact. Save the final document as family_recipes_formatted.odt in ~/Documents/Personal/.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "set -e; USER_HOME=$(eval echo ~$USER); mkdir -p \"$USER_HOME/Documents/Personal\""
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_recipe_022/family_recipes.rtf",
+            "path": "/home/user/Documents/Personal/family_recipes.rtf"
+          }
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "libreoffice --writer \"$HOME/Documents/Personal/family_recipes.rtf\" >/dev/null 2>&1 &"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 5
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_writer",
+    "writer"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-c",
+        "python3 << 'EVALSCRIPT'\nimport os, sys, zipfile, subprocess, tempfile, shutil, urllib.request\nfrom xml.etree import ElementTree as ET\nNS={\"office\":\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\",\"text\":\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\",\"style\":\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\",\"fo\":\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\",\"table\":\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"}\nstyle_ns=NS[\"style\"]\ntext_ns=NS[\"text\"]\nfo_ns=NS[\"fo\"]\ntable_ns=NS[\"table\"]\ndef fail(msg):print(\"FAIL: \"+str(msg));sys.exit(1)\ndef get_text(e):return \"\".join(e.itertext()).strip()\ndef find_prop(sn,pn,a,n):\n if not sn:return None\n for s in([a,n]if a and n else[a or n]):\n  if s is None:continue\n  for se in s.findall(f\".//{{{style_ns}}}style\",NS):\n   if se.get(f\"{{{style_ns}}}name\")==sn:\n    for pt in[\"paragraph-properties\",\"text-properties\",\"table-properties\",\"graphic-properties\"]:\n     p=se.find(f\".//{{{style_ns}}}{pt}\",NS)\n     if p is not None and pn in p.attrib:return p.get(pn)\n    pr=se.get(f\"{{{style_ns}}}parent-style-name\")\n    if pr:\n     r=find_prop(pr,pn,a,n)\n     if r:return r\n return None\ndef is_explicit_center(align_val):\n if not align_val:return False\n v=align_val.lower().strip()\n return v in [\"center\",\"centre\"]\ndef check_centered_strict(p,a_st,n_st,s_ast=None):\n if p is None:return False\n align_val=p.get(f\"{{{fo_ns}}}text-align\",\"\")\n if is_explicit_center(align_val):return True\n pp_direct=p.find(f\"./{{{style_ns}}}paragraph-properties\",NS)\n if pp_direct is not None:\n  align_val=pp_direct.get(f\"{{{fo_ns}}}text-align\",\"\")\n  if is_explicit_center(align_val):return True\n ps=p.get(f\"{{{text_ns}}}style-name\")\n if ps:\n  align=find_prop(ps,f\"{{{fo_ns}}}text-align\",a_st,n_st)\n  if is_explicit_center(align):return True\n  if s_ast:\n   align=find_prop(ps,f\"{{{fo_ns}}}text-align\",s_ast,n_st)\n   if is_explicit_center(align):return True\n return False\nuser_home=os.path.expanduser(\"~\")\nodt_file=os.path.join(user_home,\"Documents/Personal/family_recipes_formatted.odt\")\nRTF_URL=\"https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_recipe_022/family_recipes.rtf\"\nif not os.path.exists(odt_file):fail(\"Output file family_recipes_formatted.odt not found\")\nwork_dir=tempfile.mkdtemp(prefix=\"recipe_check_\")\ntry:\n with zipfile.ZipFile(odt_file,\"r\")as zf:\n  if \"mimetype\" not in zf.namelist():fail(\"ODT missing mimetype file\")\n  mt=zf.read(\"mimetype\").decode(\"utf-8\").strip()\n  if mt!=\"application/vnd.oasis.opendocument.text\":fail(\"Invalid mimetype: \"+mt)\n  if \"META-INF/manifest.xml\" not in zf.namelist():fail(\"ODT missing manifest\")\n  zf.extractall(work_dir)\n cp=os.path.join(work_dir,\"content.xml\");sp=os.path.join(work_dir,\"styles.xml\")\n if not os.path.exists(cp)or not os.path.exists(sp):fail(\"Missing content.xml or styles.xml\")\n ct=ET.parse(cp);cr=ct.getroot();st=ET.parse(sp);sr=st.getroot()\n a_st=cr.find(\".//office:automatic-styles\",NS);n_st=sr.find(\".//office:styles\",NS);s_ast=sr.find(\".//office:automatic-styles\",NS)\n r=subprocess.run([\"timeout\",\"30\",\"libreoffice\",\"--headless\",\"--convert-to\",\"pdf:writer_pdf_Export\",\"--outdir\",work_dir,odt_file],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=35)\n if r.returncode!=0:fail(\"LibreOffice cannot open this ODT\")\n rtf_tmp=os.path.join(work_dir,\"family_recipes.rtf\")\n urllib.request.urlretrieve(RTF_URL,rtf_tmp)\n subprocess.run([\"timeout\",\"30\",\"libreoffice\",\"--headless\",\"--convert-to\",\"txt:Text\",\"--outdir\",work_dir,rtf_tmp],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=35,check=True)\n subprocess.run([\"timeout\",\"30\",\"libreoffice\",\"--headless\",\"--convert-to\",\"txt:Text\",\"--outdir\",work_dir,odt_file],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=35,check=True)\n ot=os.path.join(work_dir,\"family_recipes.txt\");rt=os.path.join(work_dir,\"family_recipes_formatted.txt\")\n if not os.path.exists(ot)or not os.path.exists(rt):fail(\"Text conversion produced no output\")\n with open(ot,\"r\",encoding=\"utf-8\",errors=\"ignore\")as f:ol=[l.strip()for l in f if l.strip()]\n with open(rt,\"r\",encoding=\"utf-8\",errors=\"ignore\")as f:rl=[l.strip()for l in f if l.strip()]\n aa={\"Classic Italian Recipes\",\"Amount\",\"Ingredient\"}\n rf=[l for l in rl if l not in aa]\n if len(ol)==0:fail(\"Source RTF has no content\")\n ri=0\n for ol_i in ol:\n  found=False\n  for i in range(ri,len(rf)):\n   if rf[i]==ol_i:ri=i+1;found=True;break\n  if not found:fail(\"Original content not preserved - missing: \"+ol_i)\n rq=[\"Lasagna\",\"Preparation:\",\"1. Preheat oven to 375 degrees F.\",\"4. Bake for 45 minutes until bubbly.\",\"Tiramisu\",\"Ingredients:\",\"6 egg yolks\"]\n rtf_txt=\"\\n\".join(rl)\n for rql in rq:\n  if rql not in rtf_txt:fail(\"Required text missing: \"+rql)\n hf=False\n for mp in sr.findall(f\".//{{{style_ns}}}master-page\",NS):\n  h=mp.find(f\".//{{{style_ns}}}header\",NS)\n  if h and \"Classic Italian Recipes\" in get_text(h):\n   hf=True\n   centered=False\n   for p in h.findall(f\".//{{{text_ns}}}p\",NS):\n    if check_centered_strict(p,a_st,n_st,s_ast):centered=True;break\n   if not centered:\n    for p in h.findall(f\".//{{{text_ns}}}p\",NS):\n     p_style=p.get(f\"{{{text_ns}}}style-name\")\n     if p_style:\n      for ast in [a_st,s_ast]:\n       if ast is not None:\n        for auto_style in ast.findall(f\".//{{{style_ns}}}style\",NS):\n         if auto_style.get(f\"{{{style_ns}}}name\")==p_style:\n          pp=auto_style.find(f\".//{{{style_ns}}}paragraph-properties\",NS)\n          if pp and is_explicit_center(pp.get(f\"{{{fo_ns}}}text-align\",\"\")):centered=True;break\n        if centered:break\n     if centered:break\n   if not centered:fail(\"Header must be center-aligned\")\n   break\n if not hf:fail(\"Header with Classic Italian Recipes not found\")\n body=cr.find(\".//office:body/office:text\",NS)\n if not body:fail(\"Cannot find document body\")\n bse=None\n for p in body.findall(f\".//{{{text_ns}}}p\",NS):\n  if \"4. Bake for 45 minutes until bubbly\" in get_text(p):bse=p;break\n if not bse:fail(\"Cannot find preparation step 4\")\n ae=list(body.iter())\n bi=ae.index(bse)\n te=None;ti=None\n for i in range(bi+1,len(ae)):\n  e=ae[i]\n  if e.tag==f\"{{{text_ns}}}h\" or e.tag==f\"{{{text_ns}}}p\":\n   if \"Tiramisu\" in get_text(e):ti=i;break\n  if e.tag==f\"{{{table_ns}}}table\":te=e;break\n if not te:fail(\"Table not found after Lasagna preparation steps\")\n if ti and ae.index(te)>=ti:fail(\"Table must be under Lasagna section, not after Tiramisu\")\n cols=te.findall(f\".//{{{table_ns}}}table-column\",NS);cc=sum(int(c.get(f\"{{{table_ns}}}number-columns-repeated\",1))for c in cols)\n if cc!=2:fail(\"Table must have 2 columns (found \"+str(cc)+\")\")\n rows=te.findall(f\"{{{table_ns}}}table-row\",NS)\n if len(rows)!=4:fail(\"Table must have 4 rows (found \"+str(len(rows))+\")\")\n fr=rows[0];cs=fr.findall(f\"{{{table_ns}}}table-cell\",NS)\n if len(cs)<2:fail(\"Table first row must have at least 2 cells\")\n c1t=get_text(cs[0]);c2t=get_text(cs[1])\n if \"Amount\" not in c1t or \"Ingredient\" not in c2t:fail(\"First table row must contain Amount and Ingredient headers\")\n for c,et in[(cs[0],\"Amount\"),(cs[1],\"Ingredient\")]:\n  ib=False\n  for sp in c.iter(f\"{{{text_ns}}}span\"):\n   sps=sp.get(f\"{{{text_ns}}}style-name\")\n   if sps and find_prop(sps,f\"{{{fo_ns}}}font-weight\",a_st,n_st)==\"bold\":ib=True;break\n  if not ib:\n   for p in c.iter(f\"{{{text_ns}}}p\"):\n    ps=p.get(f\"{{{text_ns}}}style-name\")\n    if ps and find_prop(ps,f\"{{{fo_ns}}}font-weight\",a_st,n_st)==\"bold\":ib=True;break\n  if not ib:fail(et+\" header must be bold\")\n print(\"SUCCESS: All requirements met\")\nexcept Exception as e:fail(\"Evaluation error: \"+str(e))\nfinally:shutil.rmtree(work_dir,ignore_errors=True)\nEVALSCRIPT"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "SUCCESS"
+        ],
+        "exclude": [
+          "FAIL"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Inserting and formatting headers in Writer",
+    "Center-aligning text",
+    "Inserting tables with specific dimensions",
+    "Making table header text bold",
+    "Working with RTF format",
+    "Saving as ODT format",
+    "Recipe document formatting"
+  ],
+  "coverage": "Headers + Tables + Save As: Create formatted recipe document with centered header, 2-column table with bold headers below recipe section, and save with new filename in ODT format",
+  "task_id": "libreoffice_writer_formatting_022",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

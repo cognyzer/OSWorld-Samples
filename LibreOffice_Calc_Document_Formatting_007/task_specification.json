@@ -1,0 +1,155 @@
+{
+  "snapshot": "multi_apps",
+  "instruction": "I have my budget spreadsheet monthly_expenses_2024.xlsx open in LibreOffice Calc and a scanned bank statement statement_scan.jpg open in GIMP. I need to extract the Summary table from the bank statement and add it to my spreadsheet. Crop out just the Summary table section from the image - select precisely along the outer borders of the table grid, including the header row and all data rows, without any extra whitespace. Export the cropped image as summary_table.png in the Finances folder. Then switch to Calc and insert that image at cell A1. Make sure you don't change any of the existing data in the spreadsheet. Finally, save the workbook as budget_analysis_2024.xlsx in the same folder.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "mkdir",
+          "-p",
+          "/home/user/Finances",
+          "/home/user/Documents/Scans"
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_gimp_workflow_007/monthly_expenses_2024.xlsx",
+            "path": "/home/user/Finances/monthly_expenses_2024.xlsx"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_gimp_workflow_007/statement_scan.jpg",
+            "path": "/home/user/Documents/Scans/statement_scan.jpg"
+          }
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "libreoffice",
+          "--calc",
+          "/home/user/Finances/monthly_expenses_2024.xlsx"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "gimp",
+          "/home/user/Documents/Scans/statement_scan.jpg"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_calc",
+    "gimp"
+  ],
+  "evaluator": {
+    "func": [
+      "compare_table",
+      "compare_image_list",
+      "check_include_exclude"
+    ],
+    "conj": "and",
+    "result": [
+      {
+        "type": "vm_file",
+        "path": "/home/user/Finances/budget_analysis_2024.xlsx",
+        "dest": "budget_analysis_2024.xlsx"
+      },
+      {
+        "type": "vm_file",
+        "path": "/home/user/Finances/summary_table.png",
+        "dest": "summary_table.png"
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "-c",
+          "import zipfile\nimport hashlib\nfrom xml.etree import ElementTree as ET\n\nxlsx = zipfile.ZipFile('/home/user/Finances/budget_analysis_2024.xlsx')\ntry:\n    # Get all image files in media\n    images = [f for f in xlsx.namelist() if 'xl/media/' in f and f.endswith(('.png', '.jpg', '.jpeg', '.gif'))]\n    if not images:\n        print('NO_IMAGE_IN_WORKBOOK')\n        exit()\n    \n    # Get drawing files and relationships\n    drawing_files = [f for f in xlsx.namelist() if 'xl/drawings/drawing' in f and f.endswith('.xml') and '_rels' not in f]\n    drawing_rels = [f for f in xlsx.namelist() if 'xl/drawings/_rels/drawing' in f and f.endswith('.xml.rels')]\n    \n    if not drawing_files or not drawing_rels:\n        print('NO_DRAWING_IN_WORKBOOK')\n        exit()\n    \n    # Read external summary_table.png for comparison\n    try:\n        external_data = open('/home/user/Finances/summary_table.png', 'rb').read()\n        external_hash = hashlib.md5(external_data).hexdigest()\n    except:\n        print('SUMMARY_PNG_NOT_FOUND')\n        exit()\n    \n    # Parse drawing relationships to build rId -> image path mapping\n    rels_content = xlsx.read(drawing_rels[0]).decode('utf-8')\n    rels_root = ET.fromstring(rels_content)\n    rid_to_image = {}\n    for rel in rels_root.findall('.//{http://schemas.openxmlformats.org/package/2006/relationships}Relationship'):\n        if 'image' in rel.get('Type', ''):\n            target = rel.get('Target', '')\n            rid = rel.get('Id', '')\n            # Normalize path\n            if target.startswith('/'):\n                img_path = target[1:]\n            elif target.startswith('..'):\n                img_path = 'xl/' + target.replace('../', '')\n            else:\n                img_path = 'xl/drawings/' + target if not target.startswith('xl/') else target\n            rid_to_image[rid] = img_path\n    \n    # Parse drawing XML to find anchors at A1\n    drawing_content = xlsx.read(drawing_files[0]).decode('utf-8')\n    ns = {'xdr': 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing', 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main', 'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'}\n    root = ET.fromstring(drawing_content)\n    \n    # Find all anchors (both twoCellAnchor and oneCellAnchor)\n    anchors = root.findall('.//xdr:twoCellAnchor', ns) + root.findall('.//xdr:oneCellAnchor', ns)\n    \n    found_correct_image_at_a1 = False\n    \n    for anchor in anchors:\n        # Get anchor position\n        from_elem = anchor.find('xdr:from', ns)\n        if from_elem is None:\n            continue\n        col_elem = from_elem.find('xdr:col', ns)\n        row_elem = from_elem.find('xdr:row', ns)\n        if col_elem is None or row_elem is None:\n            continue\n        \n        col_val = int(col_elem.text)\n        row_val = int(row_elem.text)\n        \n        # Check if this anchor is at A1 (col=0, row=0)\n        if col_val == 0 and row_val == 0:\n            # Get the image reference from this anchor\n            blip = anchor.find('.//a:blip', ns)\n            if blip is None:\n                continue\n            embed_id = blip.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed')\n            if not embed_id or embed_id not in rid_to_image:\n                continue\n            \n            # Get the image path and compare\n            img_path = rid_to_image[embed_id]\n            # Find matching file in xlsx\n            for img_file in images:\n                if img_file.endswith(img_path.split('/')[-1]) or img_path.endswith(img_file.split('/')[-1]):\n                    embedded_data = xlsx.read(img_file)\n                    embedded_hash = hashlib.md5(embedded_data).hexdigest()\n                    if embedded_hash == external_hash:\n                        found_correct_image_at_a1 = True\n                        break\n            if found_correct_image_at_a1:\n                break\n    \n    if found_correct_image_at_a1:\n        print('IMAGE_CORRECTLY_PLACED_AT_A1')\n    else:\n        # Check if any image at A1 exists (wrong image)\n        has_any_image_at_a1 = False\n        for anchor in anchors:\n            from_elem = anchor.find('xdr:from', ns)\n            if from_elem is None:\n                continue\n            col_elem = from_elem.find('xdr:col', ns)\n            row_elem = from_elem.find('xdr:row', ns)\n            if col_elem is not None and row_elem is not None:\n                if int(col_elem.text) == 0 and int(row_elem.text) == 0:\n                    has_any_image_at_a1 = True\n                    break\n        if has_any_image_at_a1:\n            print('WRONG_IMAGE_AT_A1')\n        else:\n            print('NO_IMAGE_AT_A1')\n\nexcept Exception as e:\n    print(f'ERROR: {e}')\nfinally:\n    xlsx.close()"
+        ]
+      }
+    ],
+    "expected": [
+      {
+        "type": "cloud_file",
+        "path": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_gimp_workflow_007/budget_analysis_2024_gold.xlsx",
+        "dest": "budget_analysis_2024_gold.xlsx"
+      },
+      {
+        "type": "cloud_file",
+        "path": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_gimp_workflow_007/summary_table_gold.png",
+        "dest": "summary_table_gold.png"
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "IMAGE_CORRECTLY_PLACED_AT_A1"
+          ],
+          "exclude": [
+            "WRONG_IMAGE_AT_A1",
+            "NO_IMAGE_AT_A1",
+            "NO_IMAGE_IN_WORKBOOK",
+            "NO_DRAWING_IN_WORKBOOK",
+            "SUMMARY_PNG_NOT_FOUND",
+            "ERROR"
+          ]
+        }
+      }
+    ],
+    "options": [
+      {
+        "rules": [
+          {
+            "type": "sheet_data",
+            "sheet_idx0": 0,
+            "sheet_idx1": "EI0"
+          }
+        ],
+        "ignore_blanks": false,
+        "ignore_case": false,
+        "ignore_order": false,
+        "fuzzy_match": false,
+        "content_only": false
+      },
+      {},
+      {}
+    ]
+  },
+  "knowledge_points": [
+    "Cropping images in GIMP",
+    "Exporting images as PNG",
+    "Inserting images into LibreOffice Calc spreadsheets",
+    "Positioning and anchoring images at specific cells",
+    "Saving spreadsheets in different formats",
+    "Switching between multiple open applications"
+  ],
+  "coverage": "Multi-application workflow: GIMP image editing (crop, export) integrated with LibreOffice Calc (image insertion, positioning, saving). Tests precise image cropping, cross-application file handling, and spreadsheet image anchoring.",
+  "task_id": "libreoffice_calc_document_formatting_007",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

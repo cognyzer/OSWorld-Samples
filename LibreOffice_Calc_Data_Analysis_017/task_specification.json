@@ -1,0 +1,164 @@
+{
+  "snapshot": "libreoffice_calc",
+  "instruction": "I'm working on my gradebook for the Fall 2024 semester and have my student data spreadsheet (Fall2024_Grades.xlsx) already open in LibreOffice Calc. I need to calculate final grades for all my students first, then analyze the Science department students who have been struggling with attendance. Can you help me first add a Final_Score column that calculates each student's final grade using this weighted formula: Final_Score = (Midterm \u00d7 0.30) + (Project \u00d7 0.35) + (Final_Exam \u00d7 0.35). After calculating the scores, please filter the data to show only Science department students with attendance less than 85%. Finally, sort the filtered results by Final_Score in ascending order so I can see who needs the most help.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "pip",
+          "install",
+          "openpyxl"
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "mkdir",
+          "-p",
+          "/home/user/education"
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_gradebook_017/Fall2024_Grades.xlsx",
+            "path": "/home/user/education/Fall2024_Grades.xlsx"
+          }
+        ]
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/education/Fall2024_Grades.xlsx"
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice calc"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "activate_window",
+        "parameters": {
+          "window_name": "Fall2024_Grades.xlsx - LibreOffice Calc",
+          "strict": true
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 0.5
+        }
+      },
+      {
+        "type": "execute",
+        "parameters": {
+          "command": [
+            "python",
+            "-c",
+            "import pyautogui; pyautogui.hotkey(\"ctrl\", \"s\");"
+          ]
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 0.5
+        }
+      }
+    ],
+    "func": [
+      "check_include_exclude",
+      "compare_table"
+    ],
+    "conj": "and",
+    "result": [
+      {
+        "type": "vm_command_line",
+        "command": [
+          "bash",
+          "-lc",
+          "cd /tmp && cat > precision_evaluator.py << 'PRECISION_SCRIPT_EOF'\nimport openpyxl\nimport sys\nimport math\nimport os\n\n# PRECISION TOLERANCE - Match compare_table precision=4\nPRECISION_TOLERANCE = 1e-4\n\ndef safe_float_compare(val1, val2, tolerance=PRECISION_TOLERANCE):\n    try:\n        return abs(float(val1) - float(val2)) < tolerance\n    except (ValueError, TypeError):\n        return False\n\ndef round_to_precision(value, decimals=4):\n    try:\n        return round(float(value), decimals)\n    except (ValueError, TypeError):\n        return None\n\nfile_path = '/home/user/education/Fall2024_Grades.xlsx'\n\nif not os.path.exists(file_path):\n    print('FILE_MISSING')\n    sys.exit(0)\n\ntry:\n    wb = openpyxl.load_workbook(file_path, data_only=False)\n    wb_calc = openpyxl.load_workbook(file_path, data_only=True)\n    print('FILE_OK')\nexcept Exception as e:\n    print('FILE_ERROR')\n    print(f'ERROR_DETAIL: {str(e)}')\n    sys.exit(0)\n\nif 'StudentData' not in wb.sheetnames:\n    print('SHEET_MISSING')\n    print(f'AVAILABLE_SHEETS: {wb.sheetnames}')\n    sys.exit(0)\nprint('SHEET_OK')\n\nws = wb['StudentData']\nws_calc = wb_calc['StudentData']\n\nfinal_score_col = None\nfor col in range(1, ws.max_column + 1):\n    header_val = ws.cell(1, col).value\n    if header_val and str(header_val).strip() == 'Final_Score':\n        final_score_col = col\n        break\n\nif final_score_col:\n    print('COLUMN_HEADER_OK')\nelse:\n    print('COLUMN_HEADER_MISSING')\n    headers = []\n    for col in range(1, ws.max_column + 1):\n        val = ws.cell(1, col).value\n        if val:\n            headers.append(str(val).strip())\n    print(f'AVAILABLE_HEADERS: {headers}')\n    sys.exit(0)\n\nformula_count = 0\ntotal_students = 0\nfor row in range(2, ws.max_row + 1):\n    if ws.cell(row, 1).value:\n        total_students += 1\n        cell = ws.cell(row, final_score_col)\n        if cell.value and hasattr(cell, 'data_type') and cell.data_type == 'f':\n            formula = str(cell.value).upper()\n            has_30_percent = any(x in formula for x in ['0.3', '0.30', '.3*', '*0.3'])\n            has_35_percent = formula.count('0.35') >= 2 or formula.count('.35') >= 2\n            \n            if has_30_percent and has_35_percent:\n                formula_count += 1\n\nif formula_count == total_students and total_students > 0:\n    print('FORMULAS_OK')\nelse:\n    print('FORMULAS_BAD')\n    print(f'FORMULA_COVERAGE: {formula_count}/{total_students}')\n\nscience_low_visible = 0\nnon_qualifying_visible = 0\ntotal_qualifying = 0\n\nfor row in range(2, ws.max_row + 1):\n    if ws.cell(row, 1).value:\n        dept = ws.cell(row, 3).value\n        attendance = ws.cell(row, 4).value\n        if dept and attendance:\n            dept_str = str(dept).strip()\n            attendance_val = round_to_precision(attendance)\n            if dept_str == 'Science' and attendance_val is not None and attendance_val < 85.0:\n                total_qualifying += 1\n\nfor row in range(2, ws.max_row + 1):\n    if ws.cell(row, 1).value:\n        row_visible = not ws.row_dimensions[row].hidden if row in ws.row_dimensions else True\n        dept = ws.cell(row, 3).value\n        attendance = ws.cell(row, 4).value\n        \n        if dept and attendance:\n            dept_str = str(dept).strip()\n            attendance_val = round_to_precision(attendance)\n            is_science_low = dept_str == 'Science' and attendance_val is not None and attendance_val < 85.0\n            \n            if row_visible:\n                if is_science_low:\n                    science_low_visible += 1\n                else:\n                    non_qualifying_visible += 1\n\nif science_low_visible == total_qualifying and non_qualifying_visible == 0 and total_qualifying > 0:\n    print('FILTERING_OK')\nelse:\n    print('FILTERING_BAD')\n    print(f'FILTER_STATS: {science_low_visible}/{total_qualifying} qualifying visible, {non_qualifying_visible} non-qualifying visible')\n\nvisible_scores = []\nfor row in range(2, ws.max_row + 1):\n    row_visible = not ws.row_dimensions[row].hidden if row in ws.row_dimensions else True\n    \n    if row_visible:\n        score = ws_calc.cell(row, final_score_col).value\n        if score is not None:\n            rounded_score = round_to_precision(score)\n            if rounded_score is not None:\n                visible_scores.append(rounded_score)\n\nif len(visible_scores) > 1:\n    sorted_scores = sorted(visible_scores)\n    is_sorted = True\n    for i in range(len(visible_scores)):\n        if not safe_float_compare(visible_scores[i], sorted_scores[i]):\n            is_sorted = False\n            break\n    \n    if is_sorted:\n        print('SORTING_OK')\n    else:\n        print('SORTING_BAD')\n        print(f'SCORES_ACTUAL: {visible_scores}')\n        print(f'SCORES_EXPECTED: {sorted_scores}')\nelif len(visible_scores) <= 1:\n    print('SORTING_OK')\nelse:\n    print('SORTING_BAD')\n    print('NO_VISIBLE_SCORES')\n\nprint('VALIDATION_COMPLETE')\nPRECISION_SCRIPT_EOF\npython3 precision_evaluator.py || echo PYTHON_ERROR"
+        ]
+      },
+      {
+        "type": "vm_file",
+        "path": "/home/user/education/Fall2024_Grades.xlsx",
+        "dest": "Fall2024_Grades_result.xlsx"
+      }
+    ],
+    "expected": [
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "FILE_OK",
+            "SHEET_OK",
+            "COLUMN_HEADER_OK",
+            "FORMULAS_OK",
+            "FILTERING_OK",
+            "SORTING_OK",
+            "VALIDATION_COMPLETE"
+          ],
+          "exclude": [
+            "FILE_MISSING",
+            "FILE_ERROR",
+            "SHEET_MISSING",
+            "COLUMN_HEADER_MISSING",
+            "FORMULAS_BAD",
+            "FILTERING_BAD",
+            "FILTERING_PARTIAL",
+            "SORTING_BAD",
+            "PYTHON_ERROR",
+            "FORMULA_COVERAGE:",
+            "FILTER_STATS:"
+          ]
+        }
+      },
+      {
+        "type": "cloud_file",
+        "path": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_gradebook_017/Fall2024_Grades_Golden_File.xlsx",
+        "dest": "Fall2024_Grades_expected.xlsx"
+      }
+    ],
+    "options": [
+      {},
+      {
+        "rules": [
+          {
+            "type": "sheet_data",
+            "sheet_idx0": "RI0",
+            "sheet_idx1": "EI0",
+            "precision": 4
+          },
+          {
+            "type": "filter",
+            "sheet_idx0": "RI0",
+            "sheet_idx1": "EI0"
+          }
+        ]
+      }
+    ]
+  },
+  "knowledge_points": [
+    "Data Filtering (AutoFilter)",
+    "Multi-criteria Filtering",
+    "Formula Creation (Weighted Calculations)",
+    "Data Sorting",
+    "Column Management"
+  ],
+  "coverage": "Basic spreadsheet analysis including data filtering, formula creation, and sorting operations",
+  "task_id": "libreoffice_calc_data_analysis_017",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

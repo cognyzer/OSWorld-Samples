@@ -1,0 +1,61 @@
+{
+  "snapshot": "libreoffice_calc",
+  "instruction": "I need to analyze my property data in the opened file. Please calculate the total ROI for each property in column Q using Current Value (column J), Purchase Price (column I), and Monthly Rental Income (column K) multiplied by 12 for annual income. Look up market rates from the MarketRates sheet based on the acquisition year in column D and place the results in column O. Round the ROI values in column Q to 2 decimal places and place the rounded results in column R. Save the file after making these changes.",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_roi_analysis_006/real_estate_portfolio_2024.xlsx",
+            "path": "/home/user/real_estate_portfolio_2024.xlsx"
+          }
+        ]
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/real_estate_portfolio_2024.xlsx"
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_calc"
+  ],
+  "evaluator": {
+    "func": "compare_table",
+    "expected": {
+      "type": "cloud_file",
+      "path": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_roi_analysis_006/real_estate_portfolio_2024_gold.xlsx",
+      "dest": "real_estate_portfolio_2024_gold.xlsx"
+    },
+    "result": {
+      "type": "vm_file",
+      "path": "/home/user/real_estate_portfolio_2024.xlsx",
+      "dest": "real_estate_portfolio_2024.xlsx"
+    },
+    "options": {
+      "rules": [
+        {
+          "type": "sheet_data",
+          "sheet_idx0": 0,
+          "sheet_idx1": "EI0",
+          "precision": 2
+        }
+      ]
+    }
+  },
+  "knowledge_points": [
+    "Looking up data from reference tables based on year using VLOOKUP",
+    "Calculating ROI using formulas with multiple cell references",
+    "Handling calculation errors gracefully with IFERROR",
+    "Rounding numeric values to specific decimal places using ROUND function"
+  ],
+  "coverage": "Spreadsheet calculations: lookup functions (VLOOKUP), ROI calculations, error handling (IFERROR), rounding numeric values to specific decimal places",
+  "task_id": "libreoffice_calc_marketing_analysis_006",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

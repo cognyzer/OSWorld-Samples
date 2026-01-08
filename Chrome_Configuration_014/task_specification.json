@@ -1,0 +1,129 @@
+{
+  "snapshot": "chrome",
+  "instruction": "Configure Chrome's settings to establish a privacy-focused profile. In the Privacy and security section, select 'Enhanced protection' for Safe Browsing and enable the 'Send a \"Do Not Track\" request' option. Navigate to Site Settings and set the default behavior for both 'Location' and 'Notifications' to 'Don't allow sites to use/send'. Under Appearance, activate the 'Show Home button', set the custom web address to `https://bitbucket.org`, and change the Font size to 'Very large'. In the Downloads settings, toggle on 'Ask where to save each file before downloading'.",
+  "config": [
+    {
+      "type": "command",
+      "parameters": {
+        "command": [
+          "sudo",
+          "apt-get",
+          "update"
+        ],
+        "shell": true
+      }
+    },
+    {
+      "type": "command",
+      "parameters": {
+        "command": [
+          "sudo",
+          "apt-get",
+          "install",
+          "-y",
+          "socat"
+        ],
+        "shell": true
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "google-chrome",
+          "--remote-debugging-port=1337"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "socat",
+          "tcp-listen:9222,fork",
+          "tcp:localhost:1337"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    },
+    {
+      "type": "chrome_open_tabs",
+      "parameters": {
+        "urls_to_open": [
+          "chrome://settings"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    }
+  ],
+  "related_apps": [
+    "chrome"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "python3",
+        "-c",
+        "#!/usr/bin/env python3\nimport json\nimport os\nimport sys\nfrom pathlib import Path\n\ndef find_chrome_preferences():\n    \"\"\"Find Chrome's Preferences file in the default profile.\"\"\"\n    # Common Chrome profile locations\n    possible_paths = [\n        Path.home() / '.config' / 'google-chrome' / 'Default' / 'Preferences',\n        Path.home() / '.config' / 'chromium' / 'Default' / 'Preferences',\n        Path.home() / 'snap' / 'chromium' / 'common' / 'chromium' / 'Default' / 'Preferences',\n    ]\n    \n    for path in possible_paths:\n        if path.exists():\n            return path\n    \n    return None\n\ndef load_preferences():\n    \"\"\"Load Chrome's Preferences JSON file.\"\"\"\n    prefs_path = find_chrome_preferences()\n    if not prefs_path:\n        print('ERROR_PREFERENCES_FILE_NOT_FOUND')\n        sys.exit(1)\n    \n    try:\n        with open(prefs_path, 'r', encoding='utf-8') as f:\n            return json.load(f)\n    except Exception as e:\n        print(f'ERROR_LOADING_PREFERENCES: {e}')\n        sys.exit(1)\n\ndef get_nested_value(data, path):\n    \"\"\"Safely get a nested value from dictionary using dot notation.\"\"\"\n    keys = path.split('.')\n    value = data\n    for key in keys:\n        if isinstance(value, dict) and key in value:\n            value = value[key]\n        else:\n            return None\n    return value\n\ndef main():\n    prefs = load_preferences()\n    \n    # Track all verification results\n    all_checks_passed = True\n    \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 1: Safe Browsing set to 'Enhanced protection'\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # Value 0 = No protection, 1 = Enhanced, 2 = Standard\n    safebrowsing_level = get_nested_value(prefs, 'safebrowsing.enhanced')\n    if safebrowsing_level is True:\n        print('SUCCESS_SAFEBROWSING_ENHANCED')\n    else:\n        # Also check the old format\n        safebrowsing_level_alt = get_nested_value(prefs, 'safebrowsing.protection_level')\n        if safebrowsing_level_alt == 1:\n            print('SUCCESS_SAFEBROWSING_ENHANCED')\n        else:\n            print(f'FAILURE_SAFEBROWSING_NOT_ENHANCED: Found {safebrowsing_level} / {safebrowsing_level_alt}')\n            all_checks_passed = False\n \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 2: 'Send a Do Not Track request' enabled\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    do_not_track = get_nested_value(prefs, 'enable_do_not_track')\n    if do_not_track is True:\n        print('SUCCESS_DO_NOT_TRACK_ENABLED')\n    else:\n        print(f'FAILURE_DO_NOT_TRACK_NOT_ENABLED: Found {do_not_track}')\n        all_checks_passed = False\n    \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 3: Location default behavior set to 'Don't allow' (value 2)\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    location_setting = get_nested_value(prefs, 'profile.default_content_setting_values.geolocation')\n    if location_setting == 2:\n        print('SUCCESS_LOCATION_DEFAULT_BLOCK')\n    else:\n        print(f'FAILURE_LOCATION_NOT_BLOCKED: Found {location_setting}')\n        all_checks_passed = False\n    \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 4: Notifications default behavior set to 'Don't allow' (value 2)\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    notifications_setting = get_nested_value(prefs, 'profile.default_content_setting_values.notifications')\n    if notifications_setting == 2:\n        print('SUCCESS_NOTIFICATIONS_DEFAULT_BLOCK')\n    else:\n        print(f'FAILURE_NOTIFICATIONS_NOT_BLOCKED: Found {notifications_setting}')\n        all_checks_passed = False\n    \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 5: 'Show Home button' activated\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    show_home_button = get_nested_value(prefs, 'browser.show_home_button')\n    if show_home_button is True:\n        print('SUCCESS_HOME_BUTTON_ACTIVATED')\n    else:\n        print(f'FAILURE_HOME_BUTTON_NOT_ACTIVATED: Found {show_home_button}')\n        all_checks_passed = False\n    \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 6: Home button URL set to 'https://bitbucket.org'\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    homepage = get_nested_value(prefs, 'homepage')\n    # Normalize URL by removing trailing slashes for comparison\n    homepage_normalized = homepage.rstrip('/') if homepage else None\n    if homepage_normalized == 'https://bitbucket.org':\n        print('SUCCESS_HOME_URL_SET_BITBUCKET')\n    else:\n        print(f'FAILURE_HOME_URL_NOT_BITBUCKET: Found {homepage}')\n        all_checks_passed = False\n    \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 7: Font size set to 'Very large' (value 24)\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # Very large = 24, Large = 20, Medium = 16, Small = 12, Very small = 9\n    font_size = get_nested_value(prefs, 'webkit.webprefs.default_font_size')\n    if font_size == 24:\n        print('SUCCESS_FONT_SIZE_VERY_LARGE')\n    else:\n        print(f'FAILURE_FONT_SIZE_NOT_VERY_LARGE: Found {font_size}')\n        all_checks_passed = False\n    \n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    # CHECKPOINT 8: 'Ask where to save each file before downloading' enabled\n    # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n    prompt_for_download = get_nested_value(prefs, 'download.prompt_for_download')\n    if prompt_for_download is True:\n        print('SUCCESS_DOWNLOAD_PROMPT_ENABLED')\n    else:\n        print(f'FAILURE_DOWNLOAD_PROMPT_NOT_ENABLED: Found {prompt_for_download}')\n        all_checks_passed = False\n    \n    # Final summary\n    if all_checks_passed:\n        print('\\nALL_CHECKPOINTS_PASSED')\n        sys.exit(0)\n    else:\n        print('\\nSOME_CHECKPOINTS_FAILED')\n        sys.exit(1)\n\nif __name__ == '__main__':\n    main()\n"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "SUCCESS_SAFEBROWSING_ENHANCED",
+          "SUCCESS_DO_NOT_TRACK_ENABLED",
+          "SUCCESS_LOCATION_DEFAULT_BLOCK",
+          "SUCCESS_NOTIFICATIONS_DEFAULT_BLOCK",
+          "SUCCESS_HOME_BUTTON_ACTIVATED",
+          "SUCCESS_HOME_URL_SET_BITBUCKET",
+          "SUCCESS_FONT_SIZE_VERY_LARGE",
+          "SUCCESS_DOWNLOAD_PROMPT_ENABLED"
+        ],
+        "exclude": [
+          "FAILURE_*",
+          "ERROR_*"
+        ]
+      }
+    },
+    "postconfig": [
+      {
+        "type": "activate_window",
+        "parameters": {
+          "window_name": "Google Chrome",
+          "strict": true
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 1
+        }
+      }
+    ]
+  },
+  "knowledge_points": [
+    "Chrome Settings navigation and organization across multiple categories (Privacy and security, Appearance, Downloads)",
+    "Privacy and security features including Safe Browsing levels (Enhanced protection vs Standard protection), Do Not Track functionality, and Site Settings permissions management",
+    "Chrome appearance customization including home button configuration with custom URLs and font size adjustment options",
+    "Download management settings including prompt-before-download behavior"
+  ],
+  "coverage": "Tests Chrome browser configuration across multiple settings categories including privacy and security preferences (Safe Browsing, Do Not Track), site permissions (location, notifications), appearance customization (home button, font size), and download prompt settings.",
+  "task_id": "chrome_configuration_014",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

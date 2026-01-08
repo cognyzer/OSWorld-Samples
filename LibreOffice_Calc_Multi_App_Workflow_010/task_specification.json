@@ -1,0 +1,134 @@
+{
+  "snapshot": "multi_apps",
+  "instruction": "I'm preparing a slide for our annual marketing presentation. The sales spreadsheet `/home/user/marketing/data/2024_regional_sales.xlsx` is already open in LibreOffice Calc. Please create a **horizontal bar chart** using the data in range `A1:B41` (Region + Q4_Sales, including the header row). Set the chart title to **Q4 Sales by Region** and save (overwrite) the spreadsheet at `/home/user/marketing/data/2024_regional_sales.xlsx`. Then save a PNG image file to `/home/user/marketing/images/q4_sales_chart.png`. Next, open the existing presentation file `/home/user/marketing/presentations/annual_review_2024.pptx` in LibreOffice Impress, and in the left slide thumbnail pane select the slide numbered 7 (the 7th slide in the deck). Insert `/home/user/marketing/images/q4_sales_chart.png` on that slide and save (overwrite) the presentation.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "set -euo pipefail; rm -rf \"$HOME/marketing/data\" \"$HOME/marketing/images\" \"$HOME/marketing/presentations\"; mkdir -p \"$HOME/marketing/data\" \"$HOME/marketing/images\" \"$HOME/marketing/presentations\""
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_impress_chart_010/2024_regional_sales.xlsx",
+            "path": "/home/user/marketing/data/2024_regional_sales.xlsx"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_impress_chart_010/annual_review_2024.pptx",
+            "path": "/home/user/marketing/presentations/annual_review_2024.pptx"
+          }
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "set -euo pipefail; python3 - <<'PY'\nimport hashlib\np = '/home/user/marketing/data/2024_regional_sales.xlsx'\nh = hashlib.sha256(open(p, 'rb').read()).hexdigest()\nopen('/home/user/marketing/data/2024_regional_sales.xlsx.baseline.sha256', 'w').write(h + '\\n')\nPY"
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "set -euo pipefail; python3 - <<'PY'\nimport hashlib\np = '/home/user/marketing/presentations/annual_review_2024.pptx'\nh = hashlib.sha256(open(p, 'rb').read()).hexdigest()\nopen('/home/user/marketing/presentations/annual_review_2024.pptx.baseline.sha256', 'w').write(h + '\\n')\nPY"
+        ]
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/marketing/data/2024_regional_sales.xlsx"
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_calc",
+    "libreoffice_impress",
+    "os"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-lc",
+        "python3 - <<'PY'\nimport hashlib\nimport os\nimport zipfile\nimport re\nimport xml.etree.ElementTree as ET\n\nPNG_PATH = '/home/user/marketing/images/q4_sales_chart.png'\nXLSX_PATH = '/home/user/marketing/data/2024_regional_sales.xlsx'\nXLSX_BASELINE_SHA = '/home/user/marketing/data/2024_regional_sales.xlsx.baseline.sha256'\nPPTX_PATH = '/home/user/marketing/presentations/annual_review_2024.pptx'\nPPTX_BASELINE_SHA = '/home/user/marketing/presentations/annual_review_2024.pptx.baseline.sha256'\n\n\ndef fail(token: str):\n    print(token)\n\n\ndef is_png(path: str) -> bool:\n    try:\n        with open(path, 'rb') as f:\n            return f.read(8) == b'\\x89PNG\\r\\n\\x1a\\n'\n    except Exception:\n        return False\n\n\ndef ensure(cond: bool, token: str) -> bool:\n    if not cond:\n        fail(token)\n        return False\n    return True\n\n\nok = True\nok &= ensure(os.path.isfile(PNG_PATH), 'CHART_PNG_MISSING')\nif ok:\n    ok &= ensure(is_png(PNG_PATH), 'CHART_PNG_NOT_PNG')\n\n# Ensure the XLSX was actually modified/saved and contains the expected chart metadata.\nok &= ensure(os.path.isfile(XLSX_PATH), 'XLSX_MISSING')\ntry:\n    x_base = open(XLSX_BASELINE_SHA, 'r', encoding='utf-8').read().strip()\n    if not x_base:\n        fail('XLSX_BASELINE_HASH_MISSING')\n        raise SystemExit(0)\nexcept Exception:\n    fail('XLSX_BASELINE_HASH_MISSING')\n    raise SystemExit(0)\n\ntry:\n    x_cur = hashlib.sha256(open(XLSX_PATH, 'rb').read()).hexdigest()\nexcept Exception:\n    fail('XLSX_READ_ERROR')\n    raise SystemExit(0)\n\nif x_cur == x_base:\n    fail('XLSX_NOT_MODIFIED')\n    raise SystemExit(0)\n\ntry:\n    zx = zipfile.ZipFile(XLSX_PATH, 'r')\n    x_names = set(zx.namelist())\nexcept Exception:\n    fail('XLSX_NOT_ZIP')\n    raise SystemExit(0)\n\nchart_files = [n for n in x_names if n.startswith('xl/charts/chart') and n.endswith('.xml')]\nif not chart_files:\n    fail('XLSX_CHART_MISSING')\n    raise SystemExit(0)\n\nwant_title = 'q4 sales by region'\n\nns_c = {\n    'c': 'http://schemas.openxmlformats.org/drawingml/2006/chart',\n    'a': 'http://schemas.openxmlformats.org/drawingml/2006/main',\n}\n\ndef norm_ws(s: str) -> str:\n    return ' '.join((s or '').split()).strip().lower()\n\ndef extract_chart_title(chart_root) -> str:\n    # Most titles are stored as a rich text run under c:title -> c:tx -> c:rich -> a:p -> a:r -> a:t\n    parts = []\n    for t in chart_root.findall('.//c:title//a:t', ns_c):\n        if t.text:\n            parts.append(t.text)\n    # Some titles may appear as cached values under c:v\n    for v in chart_root.findall('.//c:title//c:v', ns_c):\n        if v.text:\n            parts.append(v.text)\n    return norm_ws(' '.join(parts))\n\ndef chart_is_horizontal_bar(chart_root) -> bool:\n    bar = chart_root.find('.//c:plotArea/c:barChart', ns_c)\n    if bar is None:\n        return False\n    bar_dir = bar.find('./c:barDir', ns_c)\n    if bar_dir is None:\n        return False\n    # OOXML: val='bar' => horizontal bars, val='col' => vertical columns\n    return (bar_dir.get('val') or '').strip().lower() == 'bar'\n\ndef chart_has_ranges(chart_root) -> bool:\n    formulas = []\n    for f in chart_root.findall('.//c:f', ns_c):\n        if f.text:\n            formulas.append(f.text)\n    lo = ' '.join(formulas).lower()\n    return ('$a$2:$a$41' in lo) and ('$b$2:$b$41' in lo)\n\nchart_ok = False\nok_chart_part = None\nsaw_title = False\nsaw_range = False\nsaw_bar = False\nsaw_horizontal = False\n\nfor cf in chart_files:\n    try:\n        xml = zx.read(cf).decode('utf-8', errors='ignore')\n        root = ET.fromstring(xml)\n    except Exception:\n        continue\n\n    title_norm = extract_chart_title(root)\n    has_title = (title_norm == want_title)\n    has_range = chart_has_ranges(root)\n\n    # bar chart + orientation\n    bar = root.find('.//c:plotArea/c:barChart', ns_c)\n    is_bar = bar is not None\n    is_horiz = chart_is_horizontal_bar(root)\n\n    saw_title |= has_title\n    saw_range |= has_range\n    saw_bar |= is_bar\n    saw_horizontal |= is_horiz\n\n    if has_title and has_range and is_horiz:\n        chart_ok = True\n        ok_chart_part = cf\n        break\n\nif not chart_ok:\n    # Prefer the most specific missing requirement.\n    if not saw_bar:\n        fail('XLSX_CHART_NOT_BAR')\n        raise SystemExit(0)\n    if not saw_horizontal:\n        fail('XLSX_CHART_NOT_HORIZONTAL')\n        raise SystemExit(0)\n    if not saw_title:\n        fail('XLSX_CHART_TITLE_MISSING')\n        raise SystemExit(0)\n    if not saw_range:\n        fail('XLSX_CHART_RANGE_MISMATCH')\n        raise SystemExit(0)\n    fail('XLSX_CHART_REQUIREMENTS_NOT_IN_SAME_CHART')\n    raise SystemExit(0)\n\n# Ensure the qualifying chart is actually placed in the workbook (referenced from a drawing).\nif chart_ok and ok_chart_part:\n    target_suffix = ok_chart_part.split('/', 1)[-1]  # e.g., charts/chart1.xml\n    drawing_rels = [n for n in x_names if n.startswith('xl/drawings/_rels/') and n.endswith('.rels')]\n    placed = False\n    for dr in drawing_rels:\n        try:\n            rels_xml = zx.read(dr).decode('utf-8', errors='ignore').lower()\n        except Exception:\n            continue\n        # Relationship Target often looks like '../charts/chart1.xml'\n        if target_suffix.lower() in rels_xml and 'relationships/chart' in rels_xml:\n            placed = True\n            break\n    if not placed:\n        fail('XLSX_CHART_NOT_PLACED')\n        raise SystemExit(0)\n\nok &= ensure(os.path.isfile(PPTX_PATH), 'PPTX_MISSING')\n\n# Ensure the PPTX was actually modified and saved (not the untouched downloaded baseline).\ntry:\n    baseline = open(PPTX_BASELINE_SHA, 'r', encoding='utf-8').read().strip()\n    if not baseline:\n        fail('PPTX_BASELINE_HASH_MISSING')\n        raise SystemExit(0)\nexcept Exception:\n    fail('PPTX_BASELINE_HASH_MISSING')\n    raise SystemExit(0)\n\ntry:\n    current = hashlib.sha256(open(PPTX_PATH, 'rb').read()).hexdigest()\nexcept Exception:\n    fail('PPTX_READ_ERROR')\n    raise SystemExit(0)\n\nif current == baseline:\n    fail('PPTX_NOT_MODIFIED')\n    raise SystemExit(0)\n\nif not ok:\n    # Don't cascade errors.\n    raise SystemExit(0)\n\ntry:\n    z = zipfile.ZipFile(PPTX_PATH, 'r')\nexcept Exception:\n    fail('PPTX_NOT_ZIP')\n    raise SystemExit(0)\n\nnamelist = set(z.namelist())\nrequired = {'ppt/presentation.xml'}\nif not required.issubset(namelist):\n    fail('PPTX_STRUCTURE_MISSING')\n    raise SystemExit(0)\n\n# Verify there are at least 7 slides (prompt targets slide 7).\ntry:\n    pres_xml = z.read('ppt/presentation.xml').decode('utf-8', errors='ignore')\n    pres_root = ET.fromstring(pres_xml)\nexcept Exception:\n    fail('PPTX_PRESENTATION_XML_PARSE_ERROR')\n    raise SystemExit(0)\n\nns = {\n    'p': 'http://schemas.openxmlformats.org/presentationml/2006/main',\n}\n\nslide_ids = pres_root.findall('.//p:sldIdLst/p:sldId', ns)\nif len(slide_ids) < 7:\n    fail('PPTX_NOT_ENOUGH_SLIDES')\n    raise SystemExit(0)\n\n# Slide 7 must exist and must embed an image.\nslide_xml_path = 'ppt/slides/slide7.xml'\nrels_path = 'ppt/slides/_rels/slide7.xml.rels'\n\nif slide_xml_path not in namelist:\n    fail('SLIDE7_MISSING')\n    raise SystemExit(0)\nif rels_path not in namelist:\n    fail('SLIDE7_RELS_MISSING')\n    raise SystemExit(0)\n\ntry:\n    slide_xml = z.read(slide_xml_path).decode('utf-8', errors='ignore')\n    slide_root = ET.fromstring(slide_xml)\nexcept Exception:\n    fail('SLIDE7_XML_PARSE_ERROR')\n    raise SystemExit(0)\n\ntry:\n    rels_xml = z.read(rels_path).decode('utf-8', errors='ignore')\n    rels_root = ET.fromstring(rels_xml)\nexcept Exception:\n    fail('SLIDE7_RELS_PARSE_ERROR')\n    raise SystemExit(0)\n\nrels_ns = {'r': 'http://schemas.openxmlformats.org/package/2006/relationships'}\nimage_rel_type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image'\nimage_rels = []\nfor rel in rels_root.findall('r:Relationship', rels_ns):\n    if rel.get('Type') == image_rel_type:\n        rid = rel.get('Id')\n        target = rel.get('Target')\n        if rid and target:\n            image_rels.append((rid, target))\n\nif not image_rels:\n    fail('SLIDE7_NO_IMAGE_REL')\n    raise SystemExit(0)\n\n# Ensure slide7 actually references one of the image relationship IDs.\nslide_ns = {\n    'a': 'http://schemas.openxmlformats.org/drawingml/2006/main',\n    'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',\n    'p': 'http://schemas.openxmlformats.org/presentationml/2006/main',\n}\n\nembedded_rids = set()\nfor blip in slide_root.findall('.//a:blip', slide_ns):\n    rid = blip.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed')\n    if rid:\n        embedded_rids.add(rid)\n\nif not embedded_rids:\n    fail('SLIDE7_NO_EMBEDDED_IMAGE')\n    raise SystemExit(0)\n\n# Resolve at least one referenced image target and ensure it exists in the PPTX.\nfound_media_path = None\nfor rid, target in image_rels:\n    if rid not in embedded_rids:\n        continue\n\n    # slide rel targets are relative to ppt/slides/\n    # common form: ../media/image1.png\n    norm = os.path.normpath(os.path.join('ppt/slides', target)).replace('\\\\', '/')\n    if norm.startswith('../'):\n        norm = norm[3:]\n    if norm.startswith('ppt/'):\n        pass\n    elif norm.startswith('slides/'):\n        norm = 'ppt/' + norm\n    elif norm.startswith('media/'):\n        norm = 'ppt/' + norm\n\n    if norm in namelist:\n        found_media_path = norm\n        break\n\nif not found_media_path:\n    fail('SLIDE7_IMAGE_MEDIA_MISSING')\n    raise SystemExit(0)\n\n# Ensure the embedded image on slide 7 is exactly the exported PNG.\ntry:\n    with open(PNG_PATH, 'rb') as f:\n        exported_bytes = f.read()\nexcept Exception:\n    fail('CHART_PNG_READ_ERROR')\n    raise SystemExit(0)\n\ntry:\n    embedded_bytes = z.read(found_media_path)\nexcept Exception:\n    fail('SLIDE7_IMAGE_MEDIA_READ_ERROR')\n    raise SystemExit(0)\n\nif not embedded_bytes.startswith(b'\\x89PNG\\r\\n\\x1a\\n'):\n    fail('SLIDE7_EMBEDDED_IMAGE_NOT_PNG')\n    raise SystemExit(0)\n\nif hashlib.sha256(exported_bytes).digest() != hashlib.sha256(embedded_bytes).digest():\n    fail('SLIDE7_EMBEDDED_IMAGE_MISMATCH')\n    raise SystemExit(0)\n\nprint('MULTIAPP_TASK_SUCCESS')\nPY"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "MULTIAPP_TASK_SUCCESS"
+        ],
+        "exclude": [
+          "CHART_PNG_MISSING",
+          "CHART_PNG_NOT_PNG",
+          "PPTX_MISSING",
+          "PPTX_NOT_ZIP",
+          "PPTX_STRUCTURE_MISSING",
+          "PPTX_PRESENTATION_XML_PARSE_ERROR",
+          "PPTX_NOT_ENOUGH_SLIDES",
+          "SLIDE7_MISSING",
+          "SLIDE7_RELS_MISSING",
+          "SLIDE7_XML_PARSE_ERROR",
+          "SLIDE7_RELS_PARSE_ERROR",
+          "SLIDE7_NO_IMAGE_REL",
+          "SLIDE7_NO_EMBEDDED_IMAGE",
+          "SLIDE7_IMAGE_MEDIA_MISSING",
+          "CHART_PNG_READ_ERROR",
+          "SLIDE7_IMAGE_MEDIA_READ_ERROR",
+          "SLIDE7_EMBEDDED_IMAGE_NOT_PNG",
+          "SLIDE7_EMBEDDED_IMAGE_MISMATCH",
+          "PPTX_BASELINE_HASH_MISSING",
+          "PPTX_READ_ERROR",
+          "PPTX_NOT_MODIFIED",
+          "XLSX_MISSING",
+          "XLSX_BASELINE_HASH_MISSING",
+          "XLSX_READ_ERROR",
+          "XLSX_NOT_MODIFIED",
+          "XLSX_NOT_ZIP",
+          "XLSX_CHART_MISSING",
+          "XLSX_CHART_TITLE_MISSING",
+          "XLSX_CHART_RANGE_MISMATCH",
+          "XLSX_CHART_NOT_BAR",
+          "XLSX_CHART_NOT_HORIZONTAL",
+          "XLSX_CHART_REQUIREMENTS_NOT_IN_SAME_CHART",
+          "XLSX_CHART_NOT_PLACED",
+          "timeout"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Creating a chart in LibreOffice Calc from spreadsheet data",
+    "Exporting a chart as an image file",
+    "Inserting an image into LibreOffice Impress and saving as PPTX"
+  ],
+  "coverage": "Multi-app workflow: create and save a horizontal bar chart in Calc, save a PNG image file, and embed that PNG into a specific slide in Impress",
+  "task_id": "libreoffice_calc_multi_app_workflow_010",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

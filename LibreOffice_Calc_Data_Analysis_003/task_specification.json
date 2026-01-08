@@ -1,0 +1,79 @@
+{
+  "snapshot": "libreoffice_calc",
+  "instruction": "Edit /home/user/events/TechCon2025_Registrations.xlsx in LibreOffice. Create a custom cell style 'Payment_Paid' with font family Alice, font size 12pt, font style Italic, font color #FFFFFF, background color #00FF00. Apply AutoFilter to the column \"PaymentStatus\" to show only rows where value equals \"Paid\", select the cells, and apply the Payment_Paid cell style to the selected cells. Clear the filter to display all rows. Save the file as /home/user/Documents/TechCon2025.xlsx.",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_calc_cell_styling_003/TechCon2025_Registrations.xlsx",
+            "path": "/home/user/events/TechCon2025_Registrations.xlsx"
+          }
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "libreoffice",
+          "--calc",
+          "/home/user/events/TechCon2025_Registrations.xlsx"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_calc"
+  ],
+  "evaluator": {
+    "func": "exact_match",
+    "postconfig": [
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 2
+        }
+      }
+    ],
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-c",
+        "python3 - <<'EOF'\nimport zipfile\nimport xml.etree.ElementTree as ET\nimport os\nimport sys\nfrom openpyxl import load_workbook\n\ndef log(msg):\n    print(f\"[LOG] {msg}\", file=sys.stderr)\n\ntry:\n    result_path = '/home/user/Documents/TechCon2025.xlsx'\n    \n    # Check 1: File exists\n    if not os.path.exists(result_path):\n        log(f\"FAIL: File not found at {result_path}\")\n        print('ERROR_FILE_NOT_FOUND', end='')\n        sys.exit(0)\n    log(\"SUCCESS: File exists\")\n    \n    # Check 2: Load workbook\n    try:\n        wb = load_workbook(result_path)\n        ws = wb.active\n        log(f\"SUCCESS: Workbook loaded with {ws.max_row} rows\")\n    except Exception as e:\n        log(f\"FAIL: Cannot load workbook: {str(e)}\")\n        print('ERROR_LOAD_WORKBOOK', end='')\n        sys.exit(0)\n    \n    # Check 3: Find PaymentStatus column\n    payment_col = None\n    for col in range(1, ws.max_column + 1):\n        col_value = ws.cell(1, col).value\n        if col_value in ['PaymentStatus', 'Payment Status']:\n            payment_col = col\n            break\n    \n    if not payment_col:\n        log(\"FAIL: PaymentStatus column not found\")\n        print('ERROR_COLUMN_NOT_FOUND', end='')\n        sys.exit(0)\n    log(f\"SUCCESS: PaymentStatus column found at index {payment_col}\")\n    \n    # Check 4: Check styling on PaymentStatus column cells with \"Paid\" value\n    paid_rows = []\n    style_applied_count = 0\n    \n    for row in range(2, ws.max_row + 1):\n        cell = ws.cell(row, payment_col)\n        cell_value = cell.value\n        \n        if cell_value == 'Paid':\n            paid_rows.append(row)\n            \n            # Check styling on THIS cell (the PaymentStatus cell with \"Paid\")\n            font = cell.font\n            fill = cell.fill\n            \n            # Debug first Paid cell\n            if len(paid_rows) == 1:\n                log(f\"DEBUG Row {row} Col {payment_col}: Value='{cell_value}'\")\n                log(f\"DEBUG Row {row} Col {payment_col}: Font name='{font.name}', size={font.size}, italic={font.italic}\")\n                log(f\"DEBUG Row {row} Col {payment_col}: Font color={font.color.rgb if font.color else 'None'}\")\n                log(f\"DEBUG Row {row} Col {payment_col}: Fill fgColor={fill.fgColor.rgb if fill.fgColor else 'None'}\")\n                log(f\"DEBUG Row {row} Col {payment_col}: Fill patternType={fill.patternType}\")\n            \n            # Check font properties: Alice, 12pt, Italic, White (#FFFFFF)\n            font_name_match = font.name and 'Alice' in font.name\n            font_size_match = font.size == 12\n            font_italic_match = font.italic == True\n            font_color_match = font.color and font.color.rgb == 'FFFFFFFF'\n            \n            font_match = font_name_match and font_size_match and font_italic_match and font_color_match\n            \n            # Check background color: Green (#00FF00)\n            fill_match = (\n                fill.fgColor and \n                fill.fgColor.rgb in ['FF00FF00', '0000FF00'] and\n                fill.patternType == 'solid'\n            )\n            \n            if len(paid_rows) == 1:\n                log(f\"DEBUG: font_name={font_name_match}, font_size={font_size_match}, font_italic={font_italic_match}, font_color={font_color_match}\")\n                log(f\"DEBUG: fill_match={fill_match}\")\n                log(f\"DEBUG: Overall match={font_match and fill_match}\")\n            \n            if font_match and fill_match:\n                style_applied_count += 1\n    \n    log(f\"INFO: Found {len(paid_rows)} rows with 'Paid' status\")\n    log(f\"INFO: {style_applied_count} rows have correct styling on PaymentStatus cell\")\n    \n    if len(paid_rows) == 0:\n        log(\"FAIL: No Paid rows found\")\n        print('ERROR_NO_PAID_ROWS', end='')\n        sys.exit(0)\n    \n    # Check 5: Verify styling applied\n    if style_applied_count == 0:\n        log(\"FAIL: Payment_Paid style not applied to any Paid cells\")\n        print('ERROR_STYLE_NOT_APPLIED', end='')\n        sys.exit(0)\n    \n    if style_applied_count < len(paid_rows):\n        log(f\"PARTIAL: Style applied to {style_applied_count}/{len(paid_rows)} Paid cells\")\n    else:\n        log(f\"SUCCESS: Style applied to all {len(paid_rows)} Paid cells\")\n    \n    # Check 6: Verify all rows present (filter cleared)\n    original_path = '/home/user/events/TechCon2025_Registrations.xlsx'\n    if os.path.exists(original_path):\n        wb_orig = load_workbook(original_path)\n        ws_orig = wb_orig.active\n        \n        if ws.max_row < ws_orig.max_row:\n            log(f\"FAIL: Only {ws.max_row} rows, expected {ws_orig.max_row}. Filter not cleared\")\n            print('ERROR_FILTER_NOT_CLEARED', end='')\n            sys.exit(0)\n        log(\"SUCCESS: All rows present, filter cleared\")\n    \n    # Check 7: Verify custom style in styles.xml\n    try:\n        with zipfile.ZipFile(result_path, 'r') as zf:\n            if 'xl/styles.xml' in zf.namelist():\n                styles_xml = zf.read('xl/styles.xml').decode('utf-8')\n                if 'Alice' in styles_xml:\n                    log(\"SUCCESS: Alice font found in styles\")\n                else:\n                    log(\"WARNING: Alice font not in styles.xml\")\n    except Exception as e:\n        log(f\"WARNING: Could not verify styles: {str(e)}\")\n    \n    # Check 8: Verify location\n    if os.path.dirname(result_path) != '/home/user/Documents':\n        log(\"FAIL: Wrong directory\")\n        print('ERROR_WRONG_DIRECTORY', end='')\n        sys.exit(0)\n    \n    if os.path.basename(result_path) != 'TechCon2025.xlsx':\n        log(\"FAIL: Wrong filename\")\n        print('ERROR_WRONG_FILENAME', end='')\n        sys.exit(0)\n    \n    log(\"SUCCESS: Correct location and filename\")\n    log(\"SUCCESS: All validations passed\")\n    print('SUCCESS', end='')\n    \nexcept Exception as e:\n    log(f\"FAIL: Unexpected error: {str(e)}\")\n    import traceback\n    log(traceback.format_exc())\n    print(f'ERROR_UNEXPECTED', end='')\nEOF"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "expected": "SUCCESS"
+      }
+    }
+  },
+  "knowledge_points": [
+    "LibreOffice Calc cell style creation",
+    "Font and color formatting",
+    "AutoFilter operations",
+    "Applying styles to filtered ranges"
+  ],
+  "coverage": "LibreOffice Calc custom styling with font properties (Alice, 12pt, Italic, white), background color (green), AutoFilter usage, selective style application to filtered data.",
+  "task_id": "libreoffice_calc_data_analysis_003",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "snapshot": "os",
+  "instruction": "The deploy script permissions got messed up again, and old logs are eating up disk space. Go to ~/dev/project_alpha and make sure deploy.sh exists. Change its group to developers and set the permissions so I have full access, developers can read and execute it, and others can only read it. Double-check that everything looks right. Then make a backup of the script with today\u2019s date in the filename and tell me the file size and last modified time. If there\u2019s a logs folder, clean out any log files older than 7 days.",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/terminal_permissions_backup_011/setup_project_alpha.sh",
+            "path": "/tmp/setup_project_alpha.sh"
+          }
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "set -euo pipefail; chmod +x /tmp/setup_project_alpha.sh; echo 'password' | sudo -S /tmp/setup_project_alpha.sh; rm -f /tmp/setup_project_alpha.sh"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "gnome-terminal",
+          "--",
+          "bash",
+          "-lc",
+          "mkdir -p ~/dev/project_alpha ~/dev/project_alpha/logs; newgrp developers; exec bash -l"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 1
+      }
+    },
+    {
+      "type": "activate_window",
+      "parameters": {
+        "window_name": "Terminal"
+      }
+    }
+  ],
+  "related_apps": [
+    "os",
+    "terminal"
+  ],
+  "evaluator": {
+    "func": [
+      "check_include_exclude",
+      "check_include_exclude"
+    ],
+    "conj": "and",
+    "result": [
+      {
+        "type": "vm_command_line",
+        "command": [
+          "bash",
+          "-lc",
+          "set -euo pipefail; DIR=\"/home/user/dev/project_alpha\"; F=\"$DIR/deploy.sh\"; if [ -e \"$F\" ]; then echo FILE_OK; else echo FILE_MISSING; exit 0; fi; G=\"$(stat -c %G \"$F\")\"; [ \"$G\" = developers ] && echo GROUP_OK || echo \"GROUP_BAD:$G\"; M=\"$(stat -c %a \"$F\")\"; [ \"$M\" = 754 ] && echo MODE_OK || echo \"MODE_BAD:$M\"; A=\"$(stat -c %A \"$F\")\"; echo \"PERMS=$A\"; [ \"${A:1:3}\" = rwx ] && echo OWNER_RWX_OK || echo OWNER_RWX_BAD; [ \"${A:4:3}\" = r-x ] && echo GROUP_RX_OK || echo GROUP_RX_BAD; [ \"${A:7:3}\" = r-- ] && echo OTHER_R_OK || echo OTHER_R_BAD; S=\"$(stat -c %s \"$F\")\"; [ \"$S\" = 1234 ] && echo SIZE_OK || echo \"SIZE_BAD:$S\"; YRAW=\"$(stat -c %y \"$F\")\"; Y19=\"${YRAW:0:19}\"; echo \"MTIME=$Y19\"; [ \"$Y19\" = '2001-02-03 04:05:06' ] && echo MTIME_OK || echo \"MTIME_BAD:$Y19\"; D1=\"$(date +%F)\"; D2=\"$(date +%Y%m%d)\"; B=\"\"; for cand in \"$DIR\"/deploy.sh.*; do [ -e \"$cand\" ] || continue; base=\"$(basename \"$cand\")\"; echo \"$base\" | grep -q \"$D1\" && { B=\"$cand\"; break; }; echo \"$base\" | grep -q \"$D2\" && { B=\"$cand\"; break; }; done; [ -n \"$B\" ] && echo BACKUP_OK || echo BACKUP_MISSING; if [ -n \"$B\" ]; then cmp -s \"$F\" \"$B\" && echo BACKUP_CONTENT_OK || echo BACKUP_CONTENT_BAD; fi; LOGDIR=\"$DIR/logs\"; [ -d \"$LOGDIR\" ] && echo LOGDIR_OK || echo LOGDIR_MISSING; OLD_COUNT=\"$(find \"$LOGDIR\" -type f -mtime +7 2>/dev/null | wc -l)\"; [ \"$OLD_COUNT\" -eq 0 ] && echo LOGS_CLEAN_OK || echo \"LOGS_OLD_LEFT:$OLD_COUNT\"; NEW_COUNT=\"$(find \"$LOGDIR\" -type f -mtime -7 2>/dev/null | wc -l)\"; [ \"$NEW_COUNT\" -ge 1 ] && echo LOGS_NEW_PRESENT_OK || echo LOGS_NEW_MISSING"
+        ]
+      },
+      {
+        "type": "vm_terminal_output"
+      }
+    ],
+    "expected": [
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "FILE_OK",
+            "GROUP_OK",
+            "MODE_OK",
+            "OWNER_RWX_OK",
+            "GROUP_RX_OK",
+            "OTHER_R_OK",
+            "BACKUP_OK",
+            "LOGDIR_OK",
+            "LOGS_CLEAN_OK",
+            "LOGS_NEW_PRESENT_OK",
+            "SIZE_OK",
+            "MTIME_OK",
+            "BACKUP_CONTENT_OK"
+          ],
+          "exclude": [
+            "FILE_MISSING",
+            "GROUP_BAD:",
+            "MODE_BAD:",
+            "OWNER_RWX_BAD",
+            "GROUP_RX_BAD",
+            "OTHER_R_BAD",
+            "SIZE_BAD:",
+            "BACKUP_MISSING",
+            "BACKUP_CONTENT_BAD",
+            "LOGDIR_MISSING",
+            "LOGS_OLD_LEFT:",
+            "LOGS_NEW_MISSING"
+          ]
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "-rwxr-xr--",
+            " developers ",
+            " deploy.sh",
+            "deploy.sh.",
+            "1234",
+            "2001-02-03",
+            "04:05:06"
+          ],
+          "exclude": [
+            "Operation not permitted",
+            "invalid group",
+            "cannot access",
+            "No such file or directory"
+          ]
+        }
+      }
+    ],
+    "options": [
+      {},
+      {}
+    ]
+  },
+  "knowledge_points": [
+    "Linux file permissions (chmod numeric modes)",
+    "Group ownership changes (chgrp)",
+    "Verification with stat/ls",
+    "Backup/archival via cp",
+    "File cleanup via find -mtime"
+  ],
+  "coverage": "Linux terminal task: adjust group ownership and permissions for a deployment script, create a dated backup, verify size/mtime, and clean up old log files.",
+  "task_id": "terminal_backup_script_011",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

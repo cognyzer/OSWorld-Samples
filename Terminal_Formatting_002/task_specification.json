@@ -1,0 +1,80 @@
+{
+  "snapshot": "os",
+  "instruction": "I'm developing a web server and need to monitor its resource usage. Please find the process ID (PID) for the `nginx` process, check its current memory and CPU usage, and list any network ports it's listening on. Log this information into `~/logs/nginx_status.log`. Make sure to include the actual command outputs in your log for verification purposes.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "mkdir -p /home/user/logs"
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nginx > /dev/null 2>&1 && sudo systemctl start nginx && sleep 2"
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "python",
+          "-c",
+          "import pyautogui; import time; pyautogui.click({SCREEN_WIDTH_HALF}, {SCREEN_HEIGHT_HALF}); time.sleep(0.5); pyautogui.hotkey('ctrl', 'alt', 't'); time.sleep(0.5)"
+        ]
+      }
+    },
+    {
+      "type": "activate_window",
+      "parameters": {
+        "window_name": "Terminal"
+      }
+    }
+  ],
+  "related_apps": [
+    "terminal",
+    "os"
+  ],
+  "evaluator": {
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "bash",
+        "-lc",
+        "python3 << 'EOF'\nimport os\nimport re\nimport subprocess\n\nlog_file = '/home/user/logs/nginx_status.log'\n\nif not os.path.exists(log_file):\n    print('FAIL: Log file does not exist')\n    exit(1)\n\nwith open(log_file, 'r') as f:\n    content = f.read()\n\n# Get actual nginx PID from system\ntry:\n    all_nginx_pids = subprocess.check_output(['pgrep', 'nginx'], text=True).strip().split('\\n')\n    all_nginx_pids = [int(p) for p in all_nginx_pids if p.strip()]\nexcept:\n    all_nginx_pids = []\n\nif not all_nginx_pids:\n    print('FAIL: nginx process not running')\n    exit(1)\n\n# Check 1: Require ACTUAL ps command output - must have MULTIPLE characteristics\n# A single fabricated line can match a pattern, but real ps output has specific traits:\n# - Consistent whitespace-delimited columns\n# - Header line OR multiple processes OR recognizable ps formatting\n# - Values that are contextually appropriate (not just random numbers)\n\n# Strategy: Require EITHER the ps header OR multiple ps-like lines OR very specific formatting\n# This makes fabrication significantly harder than just running ps\n\n# Check 1a: Look for ps header (strong evidence of real ps output)\nhas_ps_header = bool(re.search(r'PID\\s+%?CPU\\s+%?MEM|%CPU\\s+%MEM\\s+RSS', content, re.IGNORECASE))\n\n# Check 1b: Look for multiple process lines (harder to fabricate than single line)\nps_data_lines = re.findall(r'^\\s*(\\d+)\\s+([\\d.]+)\\s+([\\d.]+)\\s+(\\d+)', content, re.MULTILINE)\nhas_multiple_processes = len(ps_data_lines) >= 2\n\n# Check 1c: Look for ps-specific output markers that are hard to fake\nhas_ps_markers = bool(re.search(r'--no-headers|ps -p|ps aux|\\s+RSS\\s+', content, re.IGNORECASE))\n\nif not (has_ps_header or has_multiple_processes or has_ps_markers):\n    print('FAIL: Log must contain actual ps command output, not fabricated lines')\n    print('Required: ps header line, OR multiple process entries, OR recognizable ps command artifacts')\n    print('A single fabricated line matching ps format is not sufficient')\n    exit(1)\n\n# Extract any nginx PID from the log\nlogged_pids = []\nfor line in content.split('\\n'):\n    # Look for lines that have PID-like patterns\n    pid_matches = re.findall(r'\\b(\\d{3,6})\\b', line)\n    for pid_str in pid_matches:\n        pid = int(pid_str)\n        if pid in all_nginx_pids:\n            logged_pids.append(pid)\n            break\n\nif not logged_pids:\n    print('FAIL: Log does not contain any valid nginx PID')\n    exit(1)\n\nlogged_pid = logged_pids[0]\n\n# CRITICAL CHECK: Require that ps output contains a line with the specific nginx PID\n# This prevents fabricating generic ps-like lines - must actually run ps on nginx\nps_nginx_line_pattern = rf'\\b{logged_pid}\\s+[\\d.]+\\s+[\\d.]+\\s+\\d+'\nps_nginx_match = re.search(ps_nginx_line_pattern, content)\n\nif not ps_nginx_match:\n    print(f'FAIL: Log must contain ps output line showing resource metrics for nginx PID {logged_pid}')\n    print('The ps output must include the specific PID with CPU%, MEM%, and RSS values')\n    print('This prevents fabricating ps-like output without actually measuring nginx resource usage')\n    exit(1)\n\n# Extract the resource values from the ps line for the logged PID\nps_line_match = re.search(rf'\\b{logged_pid}\\s+([\\d.]+)\\s+([\\d.]+)\\s+(\\d+)', content)\nif ps_line_match:\n    logged_cpu = float(ps_line_match.group(1))\n    logged_mem = float(ps_line_match.group(2))\n    logged_rss = int(ps_line_match.group(3))\n    \n    # Sanity check: Values should be plausible for a real process\n    # nginx typically: CPU < 50%, memory < 10%, RSS < 1GB\n    if logged_cpu > 100.0 or logged_mem > 100.0 or logged_rss > 1048576:\n        print('FAIL: Logged resource values are implausible (CPU/MEM > 100% or RSS > 1GB)')\n        print('Values must come from actual ps output, not fabricated')\n        exit(1)\n    \n    # Optional: Get current actual values and check reasonable proximity\n    # (not exact match due to timing, but should be in same ballpark)\n    try:\n        current_ps = subprocess.check_output(\n            ['ps', '-p', str(logged_pid), '-o', '%cpu,%mem,rss', '--no-headers'],\n            text=True,\n            stderr=subprocess.DEVNULL\n        ).strip().split()\n        \n        if current_ps and len(current_ps) >= 3:\n            current_cpu = float(current_ps[0])\n            current_mem = float(current_ps[1])\n            current_rss = int(current_ps[2])\n            \n            # For nginx (typically idle), CPU should be very low (<10%)\n            # Memory should be relatively stable\n            # Use generous tolerances to account for timing differences\n            # But reject wildly fabricated values\n            \n            # CPU: Allow up to 50% difference or 10 percentage points (generous)\n            cpu_tolerance = max(10.0, abs(current_cpu) * 0.5 + 5.0)\n            if abs(logged_cpu - current_cpu) > cpu_tolerance and logged_cpu > 10.0:\n                # Only fail if logged CPU is high AND different (prevents false positives)\n                print(f'FAIL: Logged CPU {logged_cpu}% differs significantly from current {current_cpu}%')\n                print('CPU values suggest fabrication rather than actual measurement')\n                exit(1)\n            \n            # Memory (RSS): Allow 200% variance (very generous, but catches obvious fakes)\n            # nginx RSS typically 1-10MB, so 10MB = 10240KB\n            rss_tolerance = max(current_rss * 2.0, 10240)  # At least 10MB tolerance\n            if current_rss > 0 and abs(logged_rss - current_rss) > rss_tolerance:\n                print(f'FAIL: Logged RSS {logged_rss}KB differs drastically from current {current_rss}KB')\n                print('Memory values suggest fabrication rather than actual measurement')\n                exit(1)\n    except:\n        # If we can't verify (process died, etc.), that's okay - main check passed\n        pass\n\n# Check 2: Require actual LISTEN state output from ss/netstat with multiple characteristics\n# A single fabricated \"LISTEN\" line is easier to fake than real ss/netstat output\n# Real network tool output has specific formatting and context\n\n# Check 2a: Look for LISTEN with proper address:port formatting\n# Match lines containing both LISTEN and address:port (in any order)\nlisten_lines_with_ports = []\nfor line in content.split('\\n'):\n    if 'LISTEN' in line.upper():\n        # Extract address:port patterns from this LISTEN line\n        port_matches = re.findall(r'(0\\.0\\.0\\.0|\\*|:::|127\\.0\\.0\\.1|\\[::\\]):(\\d+)', line)\n        if port_matches:\n            listen_lines_with_ports.extend(port_matches)\n\nlisten_with_address = listen_lines_with_ports\n\n# Check 2b: Look for multiple LISTEN lines (real ss/netstat shows all listening sockets)\nall_listen_lines = re.findall(r'.*?LISTEN.*', content, re.IGNORECASE)\nhas_multiple_listen = len(all_listen_lines) >= 2\n\n# Check 2c: Look for ss/netstat-specific output patterns\nhas_network_tool_markers = bool(re.search(r'State\\s+Recv-Q\\s+Send-Q|Proto\\s+Recv-Q\\s+Send-Q|tcp\\s+.*?LISTEN', content, re.IGNORECASE))\n\nif not (listen_with_address or (has_multiple_listen and has_network_tool_markers)):\n    print('FAIL: Log must contain actual ss/netstat command output with proper LISTEN formatting')\n    print('Required: LISTEN lines with address:port format, OR multiple LISTEN entries with network tool formatting')\n    print('A single fabricated \"LISTEN\" line is not sufficient')\n    exit(1)\n\n# Extract logged ports from LISTEN output (works with any order)\nlogged_ports = set()\nfor line in content.split('\\n'):\n    if 'LISTEN' in line.upper():\n        # Extract all port numbers from LISTEN lines\n        port_matches = re.findall(r':(\\d+)', line)\n        logged_ports.update(port_matches)\n\nif not logged_ports:\n    print('FAIL: Could not extract port numbers from LISTEN output')\n    exit(1)\n\n# Get actual nginx listening ports from system for validation\n# Note: ss -tlnp requires root to show process names, so try with sudo first\nactual_ports = set()\ntry:\n    ss_output = subprocess.check_output(['sudo', 'ss', '-tlnp'], text=True, stderr=subprocess.DEVNULL)\n    for line in ss_output.split('\\n'):\n        if 'nginx' in line.lower() or any(str(p) in line for p in all_nginx_pids):\n            port_match = re.search(r':(\\d+)\\s', line)\n            if port_match:\n                actual_ports.add(port_match.group(1))\nexcept:\n    try:\n        netstat_output = subprocess.check_output(['sudo', 'netstat', '-tlnp'], text=True, stderr=subprocess.DEVNULL)\n        for line in netstat_output.split('\\n'):\n            if 'nginx' in line.lower():\n                port_match = re.search(r':(\\d+)\\s', line)\n                if port_match:\n                    actual_ports.add(port_match.group(1))\n    except:\n        # If we can't get nginx-specific ports (permissions issue), \n        # get all listening ports and check if logged ports are plausible\n        try:\n            ss_all = subprocess.check_output(['ss', '-tln'], text=True, stderr=subprocess.DEVNULL)\n            all_listening_ports = set(re.findall(r':(\\d+)\\s+.*?LISTEN', ss_all))\n            # Check if logged ports are actually listening on the system\n            if logged_ports.issubset(all_listening_ports):\n                # Logged ports exist on system - accept as valid\n                actual_ports = logged_ports\n        except:\n            pass\n\n# Check 3: Validate that logged ports match actual nginx ports\nif actual_ports:\n    # We can validate against known nginx ports\n    missing_ports = actual_ports - logged_ports\n    \n    if missing_ports:\n        print(f'FAIL: Log is missing actual nginx listening ports: {\", \".join(sorted(missing_ports))}')\n        print(f'Expected all of: {\", \".join(sorted(actual_ports))}')\n        print('All nginx listening ports must be present in the network command output')\n        exit(1)\n    \n    # Verify at least one logged port matches\n    if not (logged_ports & actual_ports):\n        print(f'FAIL: None of the logged ports match actual nginx ports')\n        print(f'Logged: {\", \".join(sorted(logged_ports))}, Actual: {\", \".join(sorted(actual_ports))}')\n        exit(1)\nelse:\n    # Could not determine nginx ports (permission issue or nginx not running)\n    # Since we already validated LISTEN output format and structure,\n    # and nginx PID exists, accept the logged ports as valid\n    # This prevents false negatives due to permission issues\n    pass\n\nprint('Evaluation successful.')\nEOF\n"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "Evaluation successful."
+        ],
+        "exclude": [
+          "FAIL"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Process identification with pgrep/ps",
+    "Resource monitoring with ps/top",
+    "Network port inspection with ss/netstat",
+    "Shell I/O redirection and file creation"
+  ],
+  "coverage": "OS-level system info: process management, file operations, network monitoring, nginx resource logging",
+  "task_id": "terminal_formatting_002",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

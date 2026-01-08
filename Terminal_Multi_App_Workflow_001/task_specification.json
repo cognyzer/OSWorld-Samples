@@ -1,0 +1,183 @@
+{
+  "snapshot": "multi_apps",
+  "instruction": "I'm starting a new client project. Please help me set up the initial environment by: (1) clone the repository from https://github.com/microsoft/vscode-extension-samples.git into /home/user/Projects/client_project_alpha, (2) create the directory /home/user/Projects/client_project_alpha/_private_notes and inside it create an empty file /home/user/Projects/client_project_alpha/_private_notes/meeting_notes_2024-07-26.md, (3) Open /home/user/Projects/client_project_alpha in VS Code, install the 'ESLint' extension (dbaeumer.vscode-eslint) from there, and create a file named /home/user/Projects/client_project_alpha/.prettierrc in the root of client_project_alpha (not in any subfolder) with exactly this JSON content and no extra characters: {\"semi\": true, \"singleQuote\": true, \"tabWidth\": 2}, (4) In Chrome (already open), navigate to https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide, create a folder named Client_Alpha_Resources in the Bookmarks Bar (not inside any other folder), and bookmark this exact URL in that folder.  and (5) In Thunderbird (already open), create a draft email to project.manager@example.com with subject exactly: 'Project Alpha - Environment Setup Complete'. Set the body to exactly this single paragraph and nothing else: 'Hello, the development environment for Project Alpha is set up. The repository is at /home/user/Projects/client_project_alpha.' Do not add greetings, signatures, or extra lines beyond that exact sentence.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "bash",
+          "-lc",
+          "sudo apt-get update && sudo apt-get install -y git socat"
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "mkdir",
+          "-p",
+          "/home/user/Projects"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "google-chrome",
+          "--remote-debugging-port=1337"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "socat",
+          "tcp-listen:9222,fork",
+          "tcp:localhost:1337"
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/terminal_multi_app_workflow_001/thunderbird-profile.tar.gz",
+            "path": "/home/user/thunderbird-profile.tar.gz"
+          }
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "tar",
+          "-xzv",
+          "--recursive-unlink",
+          "-f",
+          "/home/user/thunderbird-profile.tar.gz",
+          "-C",
+          "/home/user/"
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "/usr/bin/thunderbird",
+          "-offline"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    }
+  ],
+  "related_apps": [
+    "terminal",
+    "vscode",
+    "chrome",
+    "thunderbird"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "close_window",
+        "parameters": {
+          "window_name": "Google Chrome"
+        }
+      },
+      {
+        "type": "execute",
+        "parameters": {
+          "command": [
+            "pkill",
+            "-f",
+            "google-chrome"
+          ]
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 2
+        }
+      },
+      {
+        "type": "download",
+        "parameters": {
+          "files": [
+            {
+              "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/terminal_multi_app_workflow_001/project_setup_evaluator_v4.py",
+              "path": "/tmp/evaluator_script_fresh.py"
+            }
+          ]
+        }
+      },
+      {
+        "type": "execute",
+        "parameters": {
+          "command": [
+            "chmod",
+            "+x",
+            "/tmp/evaluator_script_fresh.py"
+          ]
+        }
+      }
+    ],
+    "func": "check_include_exclude",
+    "result": {
+      "type": "vm_command_line",
+      "command": [
+        "python3",
+        "/tmp/evaluator_script_fresh.py"
+      ]
+    },
+    "expected": {
+      "type": "rule",
+      "rules": {
+        "include": [
+          "repo_ok",
+          "files_ok",
+          "eslint_ok",
+          "prettier_ok",
+          "bookmark_ok",
+          "chrome_nav_ok",
+          "email_ok"
+        ],
+        "exclude": [
+          "repo_fail",
+          "files_fail",
+          "eslint_fail",
+          "prettier_fail",
+          "bookmark_fail",
+          "chrome_nav_fail",
+          "email_fail"
+        ]
+      }
+    }
+  },
+  "knowledge_points": [
+    "Cloning Git repositories into specific directory paths",
+    "Creating directories and files in the filesystem",
+    "Opening project folders in VS Code and installing extensions",
+    "Creating configuration files with specific JSON content",
+    "Navigating web browsers and creating bookmarks",
+    "Composing and sending emails with specific recipients, subjects, and body content"
+  ],
+  "coverage": "Multi-app coordination with cross-application data flow: Git repository cloning and organization, VS Code configuration with extensions and config files, web browser bookmarking, and email composition that references project details, demonstrating data flow between terminal, VS Code, Chrome, and Thunderbird",
+  "task_id": "terminal_multi_app_workflow_001",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

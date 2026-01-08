@@ -1,0 +1,141 @@
+{
+  "snapshot": "libreoffice_writer",
+  "instruction": "My document short_story.odt is already open in LibreOffice Writer. I need you to format it properly. First, select all text and change the font to Arial. Then change the line spacing to 1.5 for the entire document. After that, go to the end of the document and add three blank lines. Then insert a text box with width 15 cm and height 5 cm, apply a continuous border style with 0.5cm width and black color. Inside the text box, type 'About the Author' as a heading, press Enter, and type this biography: Sarah Chen is a fiction writer based in Portland Oregon. Her short stories have appeared in literary magazines across North America. When not writing she tends to her garden. This should also be in Arial font and line space of 1.5 Finally, save the document as short_story_done.odt on my Desktop.",
+  "config": [
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_textbox_013/short_story.odt",
+            "path": "/home/user/Desktop/short_story.odt"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_textbox_013/short_story_expected.odt",
+            "path": "/home/user/Desktop/short_story_expected.odt"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_textbox_013/odt_validator.py",
+            "path": "/home/user/Desktop/odt_validator.py"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_writer_textbox_013/comparison_script.py",
+            "path": "/home/user/Desktop/comparison_script.py"
+          }
+        ]
+      }
+    },
+    {
+      "type": "open",
+      "parameters": {
+        "path": "/home/user/Desktop/short_story.odt"
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 2
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_writer"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "activate_window",
+        "parameters": {
+          "window_name": "LibreOffice Writer",
+          "strict": false
+        }
+      },
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 0.5
+        }
+      },
+      {
+        "type": "execute",
+        "parameters": {
+          "command": [
+            "python3",
+            "-c",
+            "import pyautogui; import time; pyautogui.hotkey('ctrl', 's'); time.sleep(1.5);"
+          ]
+        }
+      }
+    ],
+    "func": [
+      "check_include_exclude",
+      "check_include_exclude"
+    ],
+    "conj": "and",
+    "result": [
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "/home/user/Desktop/comparison_script.py",
+          "/home/user/Desktop/short_story_done.odt",
+          "/home/user/Desktop/short_story_expected.odt"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "python3",
+          "/home/user/Desktop/odt_validator.py",
+          "/home/user/Desktop/short_story_done.odt"
+        ]
+      }
+    ],
+    "expected": [
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "SUCCESS"
+          ],
+          "exclude": [
+            "FAIL",
+            "ERROR"
+          ]
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "SUCCESS"
+          ],
+          "exclude": [
+            "FAIL",
+            "ERROR"
+          ]
+        }
+      }
+    ]
+  },
+  "knowledge_points": [
+    "Selecting all text in LibreOffice Writer (Ctrl+A)",
+    "Changing font family to Arial",
+    "Adjusting line spacing to 1.5",
+    "Document navigation (Ctrl+End)",
+    "Adding blank lines and text sections",
+    "Inserting text boxes in LibreOffice Writer",
+    "Setting text box dimensions (width and height)",
+    "Applying borders to text boxes (style, width, color)",
+    "Typing content inside text boxes",
+    "Changing font family to Arial",
+    "Adjusting line spacing to 1.5",
+    "Save As functionality with specific filename in ODT format"
+  ],
+  "coverage": "LibreOffice Writer: font formatting (Arial), line spacing (1.5), document navigation, text addition with blank lines, text box insertion with specific dimensions (15cm x 5cm), border formatting (continuous, 0.5cm, black), save as with new filename in ODT format",
+  "task_id": "libreoffice_writer_formatting_013",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}

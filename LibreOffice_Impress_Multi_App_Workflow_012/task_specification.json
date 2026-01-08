@@ -1,0 +1,264 @@
+{
+  "snapshot": "multi_apps",
+  "instruction": "I need to finalize a project presentation and create a PDF for the meeting. The file `/home/user/Documents/Project_Alpha.pptx` is already open in LibreOffice Impress. This presentation has 13 slides, and slides 4, 7, and 11 are blank slides with only titles, ready for diagram images. Navigate to Slide 4 ('System Architecture Diagram'), which is blank, and insert the image `/home/user/assets/diagrams/flowchart_v1.png`. Then navigate to Slide 7 ('Data Flow Diagram'), which is also blank, and insert `/home/user/assets/diagrams/data_model.png`. Finally, navigate to Slide 11 ('Project Timeline Gantt Chart'), which is blank, and insert `/home/user/assets/diagrams/gantt_chart_q3.png`. The images are already the correct size. After inserting all three images, apply a 'Wipe' transition to slides 2, 5, and 8. Then export the entire presentation as a PDF and save it as `/home/user/Documents/Project_Alpha_Presentation.pdf`. Finally, create a desktop shortcut named 'ProjectPresentation.desktop' on the Desktop that opens this PDF quickly when clicked, and make sure the shortcut is executable.",
+  "config": [
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "mkdir",
+          "-p",
+          "/home/user/Documents"
+        ]
+      }
+    },
+    {
+      "type": "execute",
+      "parameters": {
+        "command": [
+          "mkdir",
+          "-p",
+          "/home/user/assets/diagrams"
+        ]
+      }
+    },
+    {
+      "type": "download",
+      "parameters": {
+        "files": [
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_impress_presentation_012/Project_Alpha_init.pptx",
+            "path": "/home/user/Documents/Project_Alpha.pptx"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_impress_presentation_012/flowchart_v1.png",
+            "path": "/home/user/assets/diagrams/flowchart_v1.png"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_impress_presentation_012/data_model.png",
+            "path": "/home/user/assets/diagrams/data_model.png"
+          },
+          {
+            "url": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_impress_presentation_012/gantt_chart_q3.png",
+            "path": "/home/user/assets/diagrams/gantt_chart_q3.png"
+          }
+        ]
+      }
+    },
+    {
+      "type": "launch",
+      "parameters": {
+        "command": [
+          "libreoffice",
+          "--impress",
+          "/home/user/Documents/Project_Alpha.pptx"
+        ]
+      }
+    },
+    {
+      "type": "sleep",
+      "parameters": {
+        "seconds": 3
+      }
+    },
+    {
+      "type": "activate_window",
+      "parameters": {
+        "window_name": "Project_Alpha.pptx - LibreOffice Impress"
+      }
+    }
+  ],
+  "related_apps": [
+    "libreoffice_impress",
+    "os",
+    "terminal"
+  ],
+  "evaluator": {
+    "postconfig": [
+      {
+        "type": "sleep",
+        "parameters": {
+          "seconds": 1
+        }
+      }
+    ],
+    "func": [
+      "compare_pptx_files",
+      "check_transition",
+      "check_transition",
+      "check_transition",
+      "compare_pdfs",
+      "check_include_exclude",
+      "check_include_exclude",
+      "check_include_exclude"
+    ],
+    "conj": "and",
+    "expected": [
+      {
+        "type": "cloud_file",
+        "path": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_impress_presentation_012/Project_Alpha_Golden.pptx",
+        "dest": "Project_Alpha_Golden.pptx"
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "slide_idx": 1,
+          "transition_type": "wipe"
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "slide_idx": 4,
+          "transition_type": "wipe"
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "slide_idx": 7,
+          "transition_type": "wipe"
+        }
+      },
+      {
+        "type": "cloud_file",
+        "path": "https://huggingface.co/datasets/Cognyzer/OsWorld/resolve/main/libreoffice_impress_presentation_012/Project_Alpha_Presentation_Golden.pdf",
+        "dest": "Project_Alpha_Presentation_Golden.pdf"
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "[Desktop Entry]",
+            "Type=Application",
+            "Exec=xdg-open /home/user/Documents/Project_Alpha_Presentation.pdf"
+          ],
+          "exclude": []
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "EXEC_OK"
+          ],
+          "exclude": [
+            "EXEC_FAIL"
+          ]
+        }
+      },
+      {
+        "type": "rule",
+        "rules": {
+          "include": [
+            "SLIDE4_CORRECT",
+            "SLIDE7_CORRECT",
+            "SLIDE11_CORRECT"
+          ],
+          "exclude": [
+            "SLIDE4_WRONG",
+            "SLIDE7_WRONG",
+            "SLIDE11_WRONG"
+          ]
+        }
+      }
+    ],
+    "result": [
+      {
+        "type": "vm_file",
+        "path": "/home/user/Documents/Project_Alpha.pptx",
+        "dest": "Project_Alpha_result.pptx"
+      },
+      {
+        "type": "vm_file",
+        "path": "/home/user/Documents/Project_Alpha.pptx",
+        "dest": "Project_Alpha_result.pptx"
+      },
+      {
+        "type": "vm_file",
+        "path": "/home/user/Documents/Project_Alpha.pptx",
+        "dest": "Project_Alpha_result.pptx"
+      },
+      {
+        "type": "vm_file",
+        "path": "/home/user/Documents/Project_Alpha.pptx",
+        "dest": "Project_Alpha_result.pptx"
+      },
+      {
+        "type": "vm_file",
+        "path": "/home/user/Documents/Project_Alpha_Presentation.pdf",
+        "dest": "Project_Alpha_Presentation_result.pdf"
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "sh",
+          "-c",
+          "grep -Fx '[Desktop Entry]' /home/user/Desktop/ProjectPresentation.desktop && grep -Fx 'Type=Application' /home/user/Desktop/ProjectPresentation.desktop && grep -Fx 'Exec=xdg-open /home/user/Documents/Project_Alpha_Presentation.pdf' /home/user/Desktop/ProjectPresentation.desktop"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "bash",
+          "-c",
+          "if [ -x /home/user/Desktop/ProjectPresentation.desktop ]; then echo EXEC_OK; else echo EXEC_FAIL; fi"
+        ]
+      },
+      {
+        "type": "vm_command_line",
+        "command": [
+          "bash",
+          "-c",
+          "cd /tmp && rm -rf pptx_check && mkdir pptx_check && cd pptx_check && unzip -q /home/user/Documents/Project_Alpha.pptx 'ppt/media/*' 2>/dev/null; img1=$(ls ppt/media/image1.* 2>/dev/null | head -1); img2=$(ls ppt/media/image2.* 2>/dev/null | head -1); img3=$(ls ppt/media/image3.* 2>/dev/null | head -1); h1=$(md5sum \"$img1\" 2>/dev/null | cut -d' ' -f1); h2=$(md5sum \"$img2\" 2>/dev/null | cut -d' ' -f1); h3=$(md5sum \"$img3\" 2>/dev/null | cut -d' ' -f1); f1=$(md5sum /home/user/assets/diagrams/flowchart_v1.png | cut -d' ' -f1); f2=$(md5sum /home/user/assets/diagrams/data_model.png | cut -d' ' -f1); f3=$(md5sum /home/user/assets/diagrams/gantt_chart_q3.png | cut -d' ' -f1); [ \"$h1\" = \"$f1\" ] && echo SLIDE4_CORRECT || echo SLIDE4_WRONG; [ \"$h2\" = \"$f2\" ] && echo SLIDE7_CORRECT || echo SLIDE7_WRONG; [ \"$h3\" = \"$f3\" ] && echo SLIDE11_CORRECT || echo SLIDE11_WRONG"
+        ]
+      }
+    ],
+    "options": [
+      {
+        "enable_debug": false,
+        "examine_shape": false,
+        "examine_text": true,
+        "examine_font_name": true,
+        "examine_font_size": true,
+        "examine_image_size": true
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "knowledge_points": [
+    "Opening presentations in LibreOffice Impress",
+    "Navigating between slides in slide panel",
+    "Identifying blank slides ready for content",
+    "Inserting images into blank slides",
+    "Working with different image formats (PNG, SVG)",
+    "Understanding pre-sized images that fit automatically",
+    "Accessing Slide Transition panel in LibreOffice Impress",
+    "Applying specific transition effects (Wipe transition)",
+    "Applying same transition to multiple non-consecutive slides",
+    "Using default transition settings",
+    "Exporting presentations as PDF from LibreOffice Impress",
+    "Using File > Export as PDF menu option",
+    "Saving modified presentations",
+    "Creating .desktop files for Linux",
+    "Understanding .desktop file format and required fields",
+    "Using xdg-open to open PDF files from desktop shortcuts",
+    "Making files executable with chmod command",
+    "Creating desktop shortcuts in Linux environment",
+    "Multi-application workflow (LibreOffice Impress + Terminal)",
+    "Basic text editor usage for configuration files",
+    "File path management in Linux"
+  ],
+  "coverage": "Multi-app workflow: LibreOffice Impress presentation editing by inserting images into designated blank slides, applying default slide transitions to specific slides, standard PDF export, and Linux desktop shortcut creation with executable permissions",
+  "task_id": "libreoffice_impress_multi_app_workflow_012",
+  "environment": {
+    "os": "Ubuntu Linux",
+    "screen_resolution": "1920x1080"
+  }
+}
